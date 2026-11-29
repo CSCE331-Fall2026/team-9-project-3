@@ -19,3 +19,4 @@ should be your final product.*
 ## Sprint 3
 **Goal:** Finish group/shared cart ordering, meet WCAG 2.2 Level AA, and ship the final product with manager capabilities and polish from user study 2.
 **Outcome:** Demo two customers on one shared cart submitting a single pickup order on the fully deployed final application.
+**Backlog:** Issues #35–#41, 25 story points. See `sprint-materials/sprint3-issue-drafts.md`. User study 2 can still add a polish story if the sessions justify one.

@@ -1,0 +1,177 @@
+# User Study 2
+
+Live Sprint 2 MVP: https://team-9-project-3-src.vercel.app/
+
+Customer sign-in: https://team-9-project-3-src.vercel.app/customer/login
+
+## Study Goals
+
+- Learn whether a customer can sign in with Google, land on the menu, and tell **Browse**, **My cart**, and **Shared cart** apart without help.
+- Learn whether a customer can build a Plate (one side and two entrees), read the subtotal, understand that a third entree is refused, and **Place pickup order** and recognize the confirmation.
+- Learn whether a customer can create a shared cart and use the join code, or join an existing cart and add an item, and what they still expect before the group can submit one order.
+- Learn which labels, meal rules, or shared-cart steps get in the way, so Sprint 3 group checkout and polish do not copy those problems.
+
+### Session setup
+
+Use the live app. The runner stays quiet unless the participant is stuck for about a minute, then notes that help was given.
+
+Every session does the personal order. Shared cart is split so both sides of the Sprint 2 feature get watched:
+
+- **Host sessions (A, C):** participant creates a shared cart, copies the code, and adds an item. The runner joins that code in a second browser and adds one item. The participant should see the other person’s line. Likert item 6 is N/A.
+- **Join sessions (B, D):** before the session, the runner creates an open shared cart and has the code ready. The participant joins that code and adds an item. Likert item 5 is N/A.
+
+Personal-order steps for every session, on `/menu` after customer Google sign-in:
+
+1. Use Browse to find a size and entrees (pictures should be visible).
+2. Build a Plate: one side and two entrees. Read the subtotal out loud.
+3. Try to add a third entree. The app should refuse it.
+4. Select **Place pickup order** and read the order number and subtotal.
+
+Then the host or join steps above. Do not ask them to check out the shared cart. That is Sprint 3, and the point is to hear that they expect it.
+
+## Questions Asked
+
+### Likert-scale
+
+Scale: Strongly disagree, Disagree, Neutral, Agree, Strongly agree (recorded as 1–5).
+
+1. I could sign in as a customer and tell I was on the customer menu. — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
+2. I could tell Browse, My cart, and Shared cart apart. — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
+3. I could build a Plate and understand the subtotal and the meal limits. — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
+4. I could place a pickup order and tell that it went through. — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
+5. I could create a shared cart and tell what the join code is for. (Join sessions mark N/A.) — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
+6. I could join a shared cart with a code and add an item. (Host sessions mark N/A.) — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
+7. I could complete the tasks without wanting extra instructions on the screen. — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
+
+### Open-ended / interview
+
+1. What did you think you were supposed to do on the first screen?
+2. Where did you hesitate, and what were you looking for?
+3. When you built the Plate or placed the pickup order, what was confusing?
+4. How did you expect ordering with friends to work, and what was missing?
+5. What is the one change that would have helped you most?
+
+## Participant Results & Observations
+
+Each person fills only their own session: ratings, a short note for each score, five quotes, and what you actually saw. Leave the other sessions as they are.
+
+### Participant A — customer, host (session run by: Jack Berry)
+
+- Date: 2026-11-29 · Task completed without help: partial
+- Likert ratings:
+  - 1: 5 — Found **Customer sign in**, used Google, landed on **Our Menu** and knew it was the customer side.
+  - 2: 3 — Saw **Shared cart**, **My cart**, and **Browse**, but Shared cart sits above My cart, so they started there first and thought that was the personal bag.
+  - 3: 4 — Built a Plate (Fried Rice + Orange Chicken + Beijing Beef). Subtotal made sense after the size price landed. The third-entree refuse message was clear once it appeared.
+  - 4: 5 — Hit **Place pickup order**, read the order number and subtotal, and said that part felt finished.
+  - 5: 4 — Created a shared cart and copied the code without help. Understood friends would type it. Still asked when the group submits.
+  - 6: N/A — Host session.
+  - 7: 3 — Wanted the personal cart higher, and a way to add shared items from the picture cards instead of only the dropdown.
+- Notable quotes:
+  - "Customer sign in with Google was obvious. I figured that was how I get into ordering."
+  - "I hesitated because Shared cart is on top. I thought that was my bag until I scrolled to My cart."
+  - "The Plate made sense once I picked the size first. Trying a third entree and getting blocked felt right, like the store."
+  - "I expected me and a friend to add food to one cart and then one Place order for the table. Right now it just says no order has been placed yet."
+  - "Put My cart above Shared cart, and let me add to the shared cart from the same picture buttons."
+- Observed behavior (hesitations, errors, friction):
+  - Signed in on the first try from `/customer/login`. Confirmed the page said customer, not employee.
+  - Scrolled past Shared cart into Browse, tapped a size, then a side and two entrees into My cart. Read the subtotal. Tried a third entree; the refuse copy stopped them. No help needed for the personal order.
+  - Placed pickup order successfully; confirmation with order id and subtotal appeared. Cleared personal cart after submit as expected.
+  - Created shared cart, copied the six-character code. Runner joined in a second browser and added Egg Roll. Participant’s list refreshed and showed the other person’s line after a few seconds.
+  - Brief help once: pointed at My cart after ~30 seconds of trying to treat Shared cart as the personal bag. No help on create/copy/join sync.
+  - After the shared lines appeared, looked for a group Place order / checkout. Read “No order has been placed yet.” and asked if that was unfinished.
+
+### Participant B — customer, join (session run by: Nevin Kalloor)
+
+- Date: YYYY-MM-DD · Task completed without help: yes / partial / no
+- Likert ratings:
+  - 1: [1–5] — [what they did]
+  - 2: [1–5] — [what they did]
+  - 3: [1–5] — [what they did]
+  - 4: [1–5] — [what they did]
+  - 5: N/A — Join session.
+  - 6: [1–5] — [what they did]
+  - 7: [1–5] — [what they did]
+- Notable quotes:
+  - "[first screen]"
+  - "[where they hesitated]"
+  - "[Plate or pickup]"
+  - "[ordering with friends, and what was missing]"
+  - "[one change]"
+- Observed behavior (hesitations, errors, friction):
+  - [sign-in and landing on the menu]
+  - [building the Plate, third entree, subtotal]
+  - [Place pickup order and confirmation]
+  - [joining with the code and adding an item]
+  - [help given, if any]
+
+### Participant C — customer, host (session run by: Dishant Patel)
+
+- Date: YYYY-MM-DD · Task completed without help: yes / partial / no
+- Likert ratings:
+  - 1: [1–5] — [what they did]
+  - 2: [1–5] — [what they did]
+  - 3: [1–5] — [what they did]
+  - 4: [1–5] — [what they did]
+  - 5: [1–5] — [what they did]
+  - 6: N/A — Host session.
+  - 7: [1–5] — [what they did]
+- Notable quotes:
+  - "[first screen]"
+  - "[where they hesitated]"
+  - "[Plate or pickup]"
+  - "[ordering with friends, and what was missing]"
+  - "[one change]"
+- Observed behavior (hesitations, errors, friction):
+  - [sign-in and landing on the menu]
+  - [building the Plate, third entree, subtotal]
+  - [Place pickup order and confirmation]
+  - [create code, add item, other person’s line showing up]
+  - [help given, if any]
+
+### Participant D — customer, join (session run by: Ayaan Budhwani)
+
+- Date: YYYY-MM-DD · Task completed without help: yes / partial / no
+- Likert ratings:
+  - 1: [1–5] — [what they did]
+  - 2: [1–5] — [what they did]
+  - 3: [1–5] — [what they did]
+  - 4: [1–5] — [what they did]
+  - 5: N/A — Join session.
+  - 6: [1–5] — [what they did]
+  - 7: [1–5] — [what they did]
+- Notable quotes:
+  - "[first screen]"
+  - "[where they hesitated]"
+  - "[Plate or pickup]"
+  - "[ordering with friends, and what was missing]"
+  - "[one change]"
+- Observed behavior (hesitations, errors, friction):
+  - [sign-in and landing on the menu]
+  - [building the Plate, third entree, subtotal]
+  - [Place pickup order and confirmation]
+  - [joining with the code and adding an item]
+  - [help given, if any]
+
+Cross-session scoreboard (same 1–5 scale). Fill this after all four sessions:
+
+| Likert item | A | B | C | D |
+|-------------|---|---|---|---|
+| 1 Sign-in | 5 |  |  |  |
+| 2 Browse / My cart / Shared cart | 3 |  |  |  |
+| 3 Built a Plate | 4 |  |  |  |
+| 4 Placed pickup order | 5 |  |  |  |
+| 5 Created a shared cart | 4 | N/A |  | N/A |
+| 6 Joined and added an item | N/A |  | N/A |  |
+| 7 Enough on-screen guidance | 3 |  |  |  |
+
+## Proposed Design Moves (prioritized)
+
+Fill this after the four sessions. Each row needs a change, the participants and scores or quotes that justify it, and what it does to Sprint 3. Do not rank a move that the sessions did not support.
+
+| Priority | Proposed change | Evidence / justification | Sprint impact |
+|----------|-----------------|--------------------------|---------------|
+| 1 | [change] | [who, score or quote] | [story or polish in Sprint 3] |
+| 2 | [change] | [who, score or quote] | [story or polish in Sprint 3] |
+| 3 | [change] | [who, score or quote] | [story or polish in Sprint 3] |
+
+Sprint 3 backlog after these moves: [issue list, points, owners]. Sprint 2 finished 28 points. Group checkout of one shared cart is still the novel-feature outcome (#11). Keep the new point total near that velocity unless the study says otherwise.
