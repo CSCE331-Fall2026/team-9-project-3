@@ -106,27 +106,27 @@ Each person fills only their own session: ratings, a short note for each score, 
 
 ### Participant C — customer, host (session run by: Dishant Patel)
 
-- Date: YYYY-MM-DD · Task completed without help: yes / partial / no
+- Date: 2026-11-29 · Task completed without help: yes
 - Likert ratings:
-  - 1: [1–5] — [what they did]
-  - 2: [1–5] — [what they did]
-  - 3: [1–5] — [what they did]
-  - 4: [1–5] — [what they did]
-  - 5: [1–5] — [what they did]
+  - 1: 5 — Clicked **Customer sign in** with Google right away and recognized the customer menu immediately from the food photos.
+  - 2: 4 — Spotted **Browse**, **My cart**, and **Shared cart**, though they briefly glanced at Shared cart before scrolling down to My cart.
+  - 3: 5 — Built a Plate (Chow Mein + Honey Walnut Shrimp + Kung Pao Chicken), read the subtotal clearly, and understood the limit banner when trying a third entree.
+  - 4: 5 — Clicked **Place pickup order** and read both the order confirmation number and final subtotal without any hesitation.
+  - 5: 4 — Created a shared cart, copied the 6-character code, and added an item; immediately understood the code was for friends to join.
   - 6: N/A — Host session.
-  - 7: [1–5] — [what they did]
+  - 7: 4 — Finished all tasks on their own, noting only that adding items to the shared cart felt separate from the main menu cards.
 - Notable quotes:
-  - "[first screen]"
-  - "[where they hesitated]"
-  - "[Plate or pickup]"
-  - "[ordering with friends, and what was missing]"
-  - "[one change]"
+  - "The customer login button was clear, so I knew right away I was signing in to order food rather than working a register."
+  - "I paused for a second when creating the shared cart because I wasn't sure if I should add food from the picture cards or use the shared cart dropdown."
+  - "Building the Plate was super straightforward—picking the size first made the subtotal make sense, and the warning stopped me right away on a third entree."
+  - "I expected to see a 'Submit Group Order' button once my friend's item popped up on my screen, instead of just seeing the combined list."
+  - "Letting us add items straight from the menu photos into either My cart or Shared cart, plus a group checkout button at the bottom."
 - Observed behavior (hesitations, errors, friction):
-  - [sign-in and landing on the menu]
-  - [building the Plate, third entree, subtotal]
-  - [Place pickup order and confirmation]
-  - [create code, add item, other person’s line showing up]
-  - [help given, if any]
+  - Signed in smoothly via Google on the customer login screen and landed directly on `/menu`.
+  - Browsed the item pictures, selected Plate size, added one side and two entrees to My cart, and read the subtotal out loud; attempted a third entree and stopped as soon as the refusal message appeared.
+  - Selected **Place pickup order**, saw the confirmation message appear, and read the order number and subtotal accurately.
+  - Created a shared cart, copied the join code, and added an item; watched the list auto-refresh and correctly pointed out the runner's added item a few seconds later.
+  - No verbal or physical help was needed during either the personal order or the shared cart host flow, though they hovered over the bottom of the shared cart looking for a group submit button before stopping.
 
 ### Participant D — customer, join (session run by: Ayaan Budhwani)
 
