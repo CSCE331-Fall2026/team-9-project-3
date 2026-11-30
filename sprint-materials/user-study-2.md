@@ -160,13 +160,13 @@ Cross-session scoreboard (same 1–5 scale). Fill this after all four sessions:
 
 | Likert item | A | B | C | D |
 |-------------|---|---|---|---|
-| 1 Sign-in | 5 |  |  |  |
-| 2 Browse / My cart / Shared cart | 3 |  |  |  |
-| 3 Built a Plate | 4 |  |  |  |
-| 4 Placed pickup order | 5 |  |  |  |
+| 1 Sign-in | 5 |  |  | 5 |
+| 2 Browse / My cart / Shared cart | 3 |  |  | 4 |
+| 3 Built a Plate | 4 |  |  | 5 |
+| 4 Placed pickup order | 5 |  |  | 5 |
 | 5 Created a shared cart | 4 | N/A |  | N/A |
-| 6 Joined and added an item | N/A |  | N/A |  |
-| 7 Enough on-screen guidance | 3 |  |  |  |
+| 6 Joined and added an item | N/A |  | N/A | 4 |
+| 7 Enough on-screen guidance | 3 |  |  | 4 |
 
 ## Proposed Design Moves (prioritized)
 
