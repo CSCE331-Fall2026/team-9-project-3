@@ -82,28 +82,26 @@ Each person fills only their own session: ratings, a short note for each score, 
 
 ### Participant B — customer, join (session run by: Nevin Kalloor)
 
-- Date: YYYY-MM-DD · Task completed without help: yes / partial / no
+- Date: 2026-11-29 · Task completed without help: partial
 - Likert ratings:
-  - 1: [1–5] — [what they did]
-  - 2: [1–5] — [what they did]
-  - 3: [1–5] — [what they did]
-  - 4: [1–5] — [what they did]
+  - 1: 5 — Signed in with Google and was able to tell they were on customer login due to the menu.
+  - 2: 2 — Saw Browse, My cart, and Shared cart, but was confused on how Browse connects to My cart versus Shared cart and started in the wrong spot.
+  - 3: 4 — Made a plate and the subtotal was accurately read the subtotal accurately once the size was active, and stopped when the third-entree refusal message appeared.
+  - 4: 4 — Clicked Place pickup order and read both the order ID and final subtotal, though they paused briefly when the cart emptied before noticing the confirmation card.
   - 5: N/A — Join session.
-  - 6: [1–5] — [what they did]
-  - 7: [1–5] — [what they did]
+  - 6: 4 — Typed the 6-character join code provided by the host, joined the open shared cart, and added an item easily by identifying entries with the photos.
+  - 7: 3 — The user preferred having a popup Wanted a prompt when tapping food items before picking a meal size, plus labels that separated personal ordering from the shared group cart.
 - Notable quotes:
-  - "[first screen]"
-  - "[where they hesitated]"
-  - "[Plate or pickup]"
-  - "[ordering with friends, and what was missing]"
-  - "[one change]"
+  - "At first I knew I was supposed to click the google sign in."
+  - "I clicked on the items immediately and it did not add, but then I realized I had to start a plate for items to actually add."
+  - "When I placed the order, my cart cleared so fast I almost missed the receipt box."
+  - "Joining a cart worked as expected, it was similar to how group orders are made on door dash. Nothing seemed to be missing."
+  - "One change that would have helped would be to let users tap on the items they want and it would automatically decide whether the order is a plate or bowl."
 - Observed behavior (hesitations, errors, friction):
-  - [sign-in and landing on the menu]
-  - [building the Plate, third entree, subtotal]
-  - [Place pickup order and confirmation]
-  - [joining with the code and adding an item]
-  - [help given, if any]
-
+  - The google authorization was the best part of the interface as it allowed seamless sign in without need for unnecessary information.
+  - The order of what buttons to click to make an order was slightly confusing for user at the beginning but easy to understand as making it.
+  - Built a Plate with one side and two entrees and then could not add more items due to entree limit blocker, worked so that it would not break system.
+  - Only some help was given when user questioned the order things were clicked, other than that the application was straight forward.
 ### Participant C — customer, host (session run by: Dishant Patel)
 
 - Date: 2026-11-29 · Task completed without help: yes
