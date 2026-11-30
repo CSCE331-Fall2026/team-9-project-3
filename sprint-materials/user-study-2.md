@@ -130,27 +130,31 @@ Each person fills only their own session: ratings, a short note for each score, 
 
 ### Participant D — customer, join (session run by: Ayaan Budhwani)
 
-- Date: YYYY-MM-DD · Task completed without help: yes / partial / no
+- Date: 2026-11-29 · Task completed without help: yes
 - Likert ratings:
-  - 1: [1–5] — [what they did]
-  - 2: [1–5] — [what they did]
-  - 3: [1–5] — [what they did]
-  - 4: [1–5] — [what they did]
+  - 1: 5 — Successfully signed in using Google and immediately recognized the customer menu.
+  - 2: 4 — Understood the difference between Browse, My cart, and Shared cart, but was initially confused by the placement of the shared cart.
+  - 3: 5 — Built a Plate (Chow Mein + Orange Chicken + Beijing Beef), understood the subtotal, and recognized the warning when attempting to add a third entree.
+  - 4: 5 — Successfully selected **Place pickup order** and recognized the order confirmation number and subtotal.
   - 5: N/A — Join session.
-  - 6: [1–5] — [what they did]
-  - 7: [1–5] — [what they did]
+  - 6: 4 — Joined the existing shared cart using the provided code and successfully added an item, but initially expected to add items through the menu pictures.
+  - 7: 4 — Completed all tasks independently but wanted clearer instructions for the shared cart.
+
 - Notable quotes:
-  - "[first screen]"
-  - "[where they hesitated]"
-  - "[Plate or pickup]"
-  - "[ordering with friends, and what was missing]"
-  - "[one change]"
+  - "I knew I was supposed to sign in with Google and start ordering food."
+  - "I was a little confused about which cart I was supposed to use at first."
+  - "Building the Plate was easy, and the confirmation made it clear that my order went through."
+  - "I expected everyone to add their food and then have one person submit the entire order."
+  - "It would be easier if I could add food to the shared cart directly from the menu pictures."
+
 - Observed behavior (hesitations, errors, friction):
-  - [sign-in and landing on the menu]
-  - [building the Plate, third entree, subtotal]
-  - [Place pickup order and confirmation]
-  - [joining with the code and adding an item]
-  - [help given, if any]
+  - Signed in using Google without assistance and successfully reached the customer menu.
+  - Selected a Plate, added one side and two entrees, and correctly identified the subtotal. Understood the warning when attempting to add a third entree.
+  - Selected **Place pickup order** and successfully identified the order confirmation number and final subtotal.
+  - Entered the provided shared cart code, joined the existing cart, and successfully added an item.
+  - Initially looked at the menu pictures before locating the shared cart item selector.
+  - Looked for a group checkout option after adding an item to the shared cart.
+  - No assistance was required throughout the session.
 
 Cross-session scoreboard (same 1–5 scale). Fill this after all four sessions:
 
