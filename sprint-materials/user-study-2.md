@@ -102,6 +102,7 @@ Each person fills only their own session: ratings, a short note for each score, 
   - The order of what buttons to click to make an order was slightly confusing for user at the beginning but easy to understand as making it.
   - Built a Plate with one side and two entrees and then could not add more items due to entree limit blocker, worked so that it would not break system.
   - Only some help was given when user questioned the order things were clicked, other than that the application was straight forward.
+
 ### Participant C — customer, host (session run by: Dishant Patel)
 
 - Date: 2026-11-29 · Task completed without help: yes
@@ -154,26 +155,24 @@ Each person fills only their own session: ratings, a short note for each score, 
   - Looked for a group checkout option after adding an item to the shared cart.
   - No assistance was required throughout the session.
 
-Cross-session scoreboard (same 1–5 scale). Fill this after all four sessions:
+Cross-session scoreboard (same 1–5 scale):
 
 | Likert item | A | B | C | D |
 |-------------|---|---|---|---|
-| 1 Sign-in | 5 |  |  | 5 |
-| 2 Browse / My cart / Shared cart | 3 |  |  | 4 |
-| 3 Built a Plate | 4 |  |  | 5 |
-| 4 Placed pickup order | 5 |  |  | 5 |
-| 5 Created a shared cart | 4 | N/A |  | N/A |
-| 6 Joined and added an item | N/A |  | N/A | 4 |
-| 7 Enough on-screen guidance | 3 |  |  | 4 |
+| 1 Sign-in | 5 | 5 | 5 | 5 |
+| 2 Browse / My cart / Shared cart | 3 | 2 | 4 | 4 |
+| 3 Built a Plate | 4 | 4 | 5 | 5 |
+| 4 Placed pickup order | 5 | 4 | 5 | 5 |
+| 5 Created a shared cart | 4 | N/A | 4 | N/A |
+| 6 Joined and added an item | N/A | 4 | N/A | 4 |
+| 7 Enough on-screen guidance | 3 | 3 | 4 | 4 |
 
 ## Proposed Design Moves (prioritized)
 
-Fill this after the four sessions. Each row needs a change, the participants and scores or quotes that justify it, and what it does to Sprint 3. Do not rank a move that the sessions did not support.
-
 | Priority | Proposed change | Evidence / justification | Sprint impact |
 |----------|-----------------|--------------------------|---------------|
-| 1 | [change] | [who, score or quote] | [story or polish in Sprint 3] |
-| 2 | [change] | [who, score or quote] | [story or polish in Sprint 3] |
-| 3 | [change] | [who, score or quote] | [story or polish in Sprint 3] |
+| 1 | Let the host place the shared cart as one pickup order, and show friends and the cashier that the group order went through | A looked for a group Place order after the other person’s line showed up (“one Place order for the table”; read “No order has been placed yet”). C hovered at the bottom of the shared cart for a Submit Group Order button. D looked for group checkout after joining (“one person submit the entire order”). B said joining itself was not missing anything, so the gap is checkout, not create/join. | #36 host submits one pickup order, #37 friends see it was placed, #39 cashier sees one group ticket. This is the Sprint 3 demo. |
+| 2 | Add shared-cart items from the same picture cards as Browse, not only a dropdown | A (score 7 = 3; “add to the shared cart from the same picture buttons”). C paused between the picture cards and the shared-cart dropdown, and asked to add from the menu photos. D looked at the pictures first, then found the selector (score 6 = 4; “add food to the shared cart directly from the menu pictures”). | #42, a 1-point menu polish on the existing shared-cart screen. Does not replace #35 (meals, prices, subtotal, remove). |
+| 3 | Put My cart above Shared cart so the personal bag is the first cart on the page | A (score 2 = 3) treated Shared cart as their bag because it sits on top and needed a pointer to My cart. B (score 2 = 2) started in the wrong spot and was unsure how Browse connects to the two carts. D (score 2 = 4) was confused which cart to use because of placement. C glanced at Shared cart before My cart (score 4). | Same #42 change: reorder the two sections. Personal ordering already works (scores 4–5 on Plate and pickup). |
 
-Sprint 3 backlog after these moves: [issue list, points, owners]. Sprint 2 finished 28 points. Group checkout of one shared cart is still the novel-feature outcome (#11). Keep the new point total near that velocity unless the study says otherwise.
+Sprint 3 backlog after these moves: issues #35–#42 (26 points; Sprint 2 finished 28). No assignees yet. Group checkout of one shared cart stays the novel-feature outcome (#36).

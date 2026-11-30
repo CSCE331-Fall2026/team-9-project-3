@@ -10,7 +10,7 @@ A publicly hosted web POS and ordering system for Panda Express that supports ca
 
 ## Current sprint
 
-Sprint 2 is closed for submission. Planned **28** points (#21–#27); completed **28** (#21–#27). Demo path: customer Browse with pictures → My cart → **Place pickup order** → create/join Shared cart and add items; manager Sales summary + inventory. Meetings + burn-up: `sprint-materials/sprint2-meetings.md`, `sprint-materials/sprint2-burn-up.jpg`. User study 1: `sprint-materials/user-study-1.md`. Board: link above. After pulling shared-cart changes, run `db/shared-cart.sql` on Neon so `shared_cart_item` exists.
+Sprint 2 is closed. Planned **28** points (#21–#27); completed **28**. Sprint 3 is planned at **26** points (#35–#42), under Sprint 2’s velocity. Demo target: two customers on one shared cart, the host places one pickup order, and friends and the cashier see that group ticket. User study 2 also adds a 1-point menu fix (#42): My cart above Shared cart, and add shared items from the picture cards. Stories: `sprint-materials/sprint3-issue-drafts.md`. Goals: `sprint-materials/sprint-goals.md`. Study: `sprint-materials/user-study-2.md`. Sprint 2 record: `sprint-materials/sprint2-meetings.md`, `sprint-materials/sprint2-burn-up.jpg`. Board: link above. After pulling shared-cart changes, run `db/shared-cart.sql` on Neon so `shared_cart_item` exists.
 
 ## Roles
 | Name | Role |

@@ -2,6 +2,8 @@
 
 Live app reviewed: https://team-9-project-3-src.vercel.app/
 
+User study 2 (`sprint-materials/user-study-2.md`) kept group checkout as the sprint outcome and added one menu polish story (#42).
+
 | Issue | Story | Pts |
 |-------|--------|-----|
 | #35 | Shared cart meals, real prices, subtotal, remove | 5 |
@@ -11,11 +13,10 @@ Live app reviewed: https://team-9-project-3-src.vercel.app/
 | #39 | Cashier sees one group ticket | 3 |
 | #40 | WCAG 2.2 Level AA on the live screens | 5 |
 | #41 | Final docs and demo release | 3 |
+| #42 | My cart above Shared cart; add shared items from picture cards | 1 |
 
-**Total:** 25 pts
+**Total:** 26 pts
 
-These refine epics #11 (group order), #12 (accessibility), and #13 (release).
+#35–#39 are the group order. #40 is accessibility. #41 and #42 are the release and the menu fix from user study 2. #42 is the only story added from the study. Create/join already scored well, so it stays as shipped in Sprint 2.
 
-Suggested order: #38 and #35 first, then #36, then #37 and #39. #40 after the new screens exist. #41 last.
-
-User study 2 may add a small polish story. Keep the sprint at or under 26 points if it does.
+Suggested order: #38 and #35 first, then #36, then #37 and #39. #42 anytime on the current menu. #40 after the new screens exist. #41 last.
