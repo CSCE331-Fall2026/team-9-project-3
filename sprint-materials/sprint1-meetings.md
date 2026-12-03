@@ -11,7 +11,7 @@
 - No secrets committed to GitHub
 
 **Planned story points:** 26  
-(#1 login 5, #2 cashier menu 3, #3 create order 5, #4 manager inventory 3, #5 customer login 3, #6 customer browse 2, #7 deploy 5)
+(#1 login 2, #2 cashier menu 3, #3 create order 5, #4 manager inventory 3, #5 customer login 3, #6 customer browse 5, #7 deploy 5)
 
 **Completed story points:** 26
 
@@ -79,7 +79,8 @@
 
 ### Velocity
 - **Planned:** 26 story points  
-- **Completed:** 26 story points  
+- **Completed:** 26 story points (#1=2, #2=3, #3=5, #4=3, #5=3, #6=5, #7=5)  
+- Per person: Jack 7 (#1+#7), Nevin 8 (#2+#6), Dishant 5 (#3), Ayaan 6 (#4+#5).  
 - We finished the planned Sprint 1 backlog. Velocity felt sustainable once deploy was up; most of the pain was environment/config, not story size estimates.
 
 ### Takeaways for future sprints

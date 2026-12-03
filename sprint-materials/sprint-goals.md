@@ -19,4 +19,4 @@ should be your final product.*
 ## Sprint 3
 **Goal:** Finish group/shared cart ordering, meet WCAG 2.2 Level AA, and ship the final product, including the menu fixes user study 2 actually supported.
 **Outcome:** Demo two customers on one shared cart submitting a single pickup order on the fully deployed final application. Friends and the cashier can tell that one group ticket was placed. My cart sits above Shared cart, and a shared item can be added from the picture cards.
-**Backlog:** Issues #35–#42, 26 story points (Sprint 2 finished 28). See `sprint-materials/sprint3-issue-drafts.md` and `sprint-materials/user-study-2.md`. No assignees yet.
+**Backlog:** Issues #35–#42, 26 story points (Sprint 2 finished 28). Owners: Jack #36+#40, Nevin #35+#42, Dishant #39+#41, Ayaan #37+#38. See `sprint-materials/sprint3-issue-drafts.md` and `sprint-materials/user-study-2.md`.
