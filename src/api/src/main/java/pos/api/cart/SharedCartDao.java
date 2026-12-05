@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Random;
 
 import pos.api.db.Database;
+import pos.api.order.MealSelection;
 
 /**
  * JDBC reads and writes for shared_cart. Creating a cart never touches the orders table,
@@ -151,6 +152,114 @@ public class SharedCartDao {
          throw new RuntimeException("Could not add that item: " + e.getMessage(), e);
       } finally {
          Database.close(conn);
+      }
+   }
+
+   /**
+    * Adds one meal (a size plus its side and entrees) to a cart and returns the new meal id.
+    * The meal is checked against MealRules and every item must be on the menu and available.
+    * The meal and its items are saved together, so a refused meal leaves nothing behind.
+    * Throws IllegalArgumentException with a message for the customer if the meal is not allowed.
+    */
+   public int addMeal(int cartId, MealSelection meal, String email, String name) {
+      Connection conn = null;
+      try {
+         conn = Database.open();
+         conn.setAutoCommit(false);
+         try {
+            int mealId = saveMeal(conn, cartId, meal, email, name);
+            conn.commit();
+            return mealId;
+         } catch (Exception e) {
+            conn.rollback();
+            throw e;
+         }
+      } catch (IllegalArgumentException e) {
+         throw e;
+      } catch (Exception e) {
+         throw new RuntimeException("Could not add that meal: " + e.getMessage(), e);
+      } finally {
+         Database.close(conn);
+      }
+   }
+
+   private int saveMeal(Connection conn, int cartId, MealSelection meal, String email, String name)
+      throws Exception {
+      MenuRow size = findAvailable(conn, meal.getSizeId());
+      MealRules.check(size.name, size.category,
+         meal.getSideIds().size(), meal.getEntreeIds().size());
+
+      for (Integer sideId : meal.getSideIds()) {
+         MenuRow side = findAvailable(conn, sideId.intValue());
+         if (!"Side".equals(side.category)) {
+            throw new IllegalArgumentException(side.name + " is not a side.");
+         }
+      }
+      for (Integer entreeId : meal.getEntreeIds()) {
+         MenuRow entree = findAvailable(conn, entreeId.intValue());
+         if (!"Entree".equals(entree.category)) {
+            throw new IllegalArgumentException(entree.name + " is not an entree.");
+         }
+      }
+
+      PreparedStatement insertMeal = conn.prepareStatement(
+         "INSERT INTO shared_cart_meal (shared_cart_id, size_item_id, added_by_email, "
+         + "added_by_name) VALUES (?, ?, ?, ?) RETURNING id");
+      insertMeal.setInt(1, cartId);
+      insertMeal.setInt(2, meal.getSizeId());
+      insertMeal.setString(3, email);
+      insertMeal.setString(4, name);
+      ResultSet created = insertMeal.executeQuery();
+      created.next();
+      int mealId = created.getInt(1);
+      created.close();
+      insertMeal.close();
+
+      PreparedStatement insertItem = conn.prepareStatement(
+         "INSERT INTO shared_cart_meal_item (meal_id, menu_item_id, slot) VALUES (?, ?, ?)");
+      for (Integer sideId : meal.getSideIds()) {
+         addMealItem(insertItem, mealId, sideId.intValue(), "side");
+      }
+      for (Integer entreeId : meal.getEntreeIds()) {
+         addMealItem(insertItem, mealId, entreeId.intValue(), "entree");
+      }
+      insertItem.close();
+      return mealId;
+   }
+
+   private void addMealItem(PreparedStatement insertItem, int mealId, int menuItemId, String slot)
+      throws Exception {
+      insertItem.setInt(1, mealId);
+      insertItem.setInt(2, menuItemId);
+      insertItem.setString(3, slot);
+      insertItem.executeUpdate();
+   }
+
+   // An item that is on the menu and available, or an IllegalArgumentException.
+   private MenuRow findAvailable(Connection conn, int menuItemId) throws Exception {
+      PreparedStatement stmt = conn.prepareStatement(
+         "SELECT name, category FROM menu_item WHERE id = ? AND is_available = TRUE");
+      stmt.setInt(1, menuItemId);
+      ResultSet rows = stmt.executeQuery();
+      if (!rows.next()) {
+         rows.close();
+         stmt.close();
+         throw new IllegalArgumentException(
+            "Menu item " + menuItemId + " does not exist or is not available.");
+      }
+      MenuRow found = new MenuRow(rows.getString("name"), rows.getString("category"));
+      rows.close();
+      stmt.close();
+      return found;
+   }
+
+   private static final class MenuRow {
+      final String name;
+      final String category;
+
+      MenuRow(String name, String category) {
+         this.name = name;
+         this.category = category;
       }
    }
 
