@@ -29,3 +29,27 @@ CREATE INDEX IF NOT EXISTS shared_cart_item_cart_idx ON shared_cart_item (shared
 -- again adds 1 to quantity instead of making a second row, even if two taps arrive together.
 CREATE UNIQUE INDEX IF NOT EXISTS shared_cart_item_one_per_person_idx
   ON shared_cart_item (shared_cart_id, menu_item_id, LOWER(added_by_email));
+
+-- Meals in a shared cart (Sprint 3, issue #35). A meal is a size plus its sides and entrees, the
+-- same shape as My cart. One person can add several meals, so a meal is its own row and is not
+-- merged by item. shared_cart_item above still holds extras (apps, drinks, a side on its own).
+CREATE TABLE IF NOT EXISTS shared_cart_meal (
+  id SERIAL PRIMARY KEY,
+  shared_cart_id INT NOT NULL REFERENCES shared_cart (id),
+  size_item_id INT NOT NULL REFERENCES menu_item (id),
+  added_by_email VARCHAR(100) NOT NULL,
+  added_by_name VARCHAR(100),
+  added_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS shared_cart_meal_cart_idx ON shared_cart_meal (shared_cart_id);
+
+-- The sides and entrees inside one meal. Removing a meal removes its rows here too.
+CREATE TABLE IF NOT EXISTS shared_cart_meal_item (
+  id SERIAL PRIMARY KEY,
+  meal_id INT NOT NULL REFERENCES shared_cart_meal (id) ON DELETE CASCADE,
+  menu_item_id INT NOT NULL REFERENCES menu_item (id),
+  slot VARCHAR(10) NOT NULL CHECK (slot IN ('side', 'entree'))
+);
+
+CREATE INDEX IF NOT EXISTS shared_cart_meal_item_meal_idx ON shared_cart_meal_item (meal_id);
