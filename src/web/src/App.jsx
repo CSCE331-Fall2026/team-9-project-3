@@ -3,6 +3,7 @@ import { GoogleOAuthProvider } from '@react-oauth/google'
 import { AuthProvider } from './auth/AuthContext'
 import ProtectedRoute from './auth/ProtectedRoute'
 import CashierMenu from './pages/CashierMenu'
+import CashierTickets from './pages/CashierTickets'
 import CustomerMenu from './pages/CustomerMenu'
 import LoginPage from './pages/LoginPage'
 import RoleHome from './pages/RoleHome'
@@ -30,6 +31,14 @@ function AppRoutes() {
         element={(
           <ProtectedRoute roles={['cashier']}>
             <CashierMenu />
+          </ProtectedRoute>
+        )}
+      />
+      <Route
+        path="/cashier/tickets"
+        element={(
+          <ProtectedRoute roles={['cashier']}>
+            <CashierTickets />
           </ProtectedRoute>
         )}
       />
