@@ -17,6 +17,7 @@ import pos.api.db.Database;
 public class SharedCartDao {
    public static final String STATUS_OPEN = "open";
    public static final String STATUS_CLOSED = "closed";
+   public static final String STATUS_PLACED = "placed";
 
    // No 0/O or 1/I/L, so a code read out loud or typed from a phone is hard to get wrong.
    private static final String CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -24,13 +25,15 @@ public class SharedCartDao {
    private static final int MAX_CODE_TRIES = 10;
 
    private static final String SELECT_COLUMNS =
-      "SELECT id, join_code, host_email, host_name, status, created_at FROM shared_cart";
+      "SELECT sc.id, sc.join_code, sc.host_email, sc.host_name, sc.status, sc.created_at, "
+      + "sc.order_id, o.total AS order_total "
+      + "FROM shared_cart sc LEFT JOIN orders o ON o.id = sc.order_id";
 
    private final Random random = new SecureRandom();
 
    /**
-    * Closes every open shared cart this customer hosts. Used on sign-out and before
-    * creating a fresh cart so a later login does not bring the old code back.
+    * Closes every open shared cart this customer hosts. The host does this on purpose.
+    * Sign-out does not call it. Creating a fresh cart still closes the previous open one.
     */
    public void closeOpenByHost(String hostEmail) {
       Connection conn = null;
@@ -59,7 +62,7 @@ public class SharedCartDao {
       try {
          conn = Database.open();
          PreparedStatement stmt = conn.prepareStatement(
-            SELECT_COLUMNS + " WHERE LOWER(host_email) = LOWER(?) AND status = ? "
+            SELECT_COLUMNS + " WHERE LOWER(sc.host_email) = LOWER(?) AND sc.status = ? "
             + "ORDER BY id DESC LIMIT 1");
          stmt.setString(1, hostEmail);
          stmt.setString(2, STATUS_OPEN);
@@ -91,9 +94,42 @@ public class SharedCartDao {
       try {
          conn = Database.open();
          PreparedStatement stmt = conn.prepareStatement(
-            SELECT_COLUMNS + " WHERE join_code = ? AND status = ?");
+            SELECT_COLUMNS + " WHERE sc.join_code = ? AND sc.status = ?");
          stmt.setString(1, joinCode.trim().toUpperCase());
          stmt.setString(2, STATUS_OPEN);
+         ResultSet rows = stmt.executeQuery();
+
+         SharedCart found = null;
+         if (rows.next()) {
+            found = readRow(rows);
+         }
+         rows.close();
+         stmt.close();
+         return found;
+      } catch (Exception e) {
+         throw new RuntimeException("Could not look up that join code: " + e.getMessage(), e);
+      } finally {
+         Database.close(conn);
+      }
+   }
+
+   /**
+    * Open cart, or one whose group order was already placed. Closed and unknown codes are null.
+    * Friends keep polling this after the host places the order. Adding items still uses
+    * {@link #findOpenByCode}.
+    */
+   public SharedCart findVisibleByCode(String joinCode) {
+      if (joinCode == null) {
+         return null;
+      }
+      Connection conn = null;
+      try {
+         conn = Database.open();
+         PreparedStatement stmt = conn.prepareStatement(
+            SELECT_COLUMNS + " WHERE sc.join_code = ? AND sc.status IN (?, ?)");
+         stmt.setString(1, joinCode.trim().toUpperCase());
+         stmt.setString(2, STATUS_OPEN);
+         stmt.setString(3, STATUS_PLACED);
          ResultSet rows = stmt.executeQuery();
 
          SharedCart found = null;
@@ -254,12 +290,16 @@ public class SharedCartDao {
    }
 
    private SharedCart readRow(ResultSet rows) throws Exception {
+      Object orderId = rows.getObject("order_id");
+      Object orderTotal = rows.getObject("order_total");
       return new SharedCart(
          rows.getInt("id"),
          rows.getString("join_code"),
          rows.getString("host_email"),
          rows.getString("host_name"),
          rows.getString("status"),
-         String.valueOf(rows.getTimestamp("created_at")));
+         String.valueOf(rows.getTimestamp("created_at")),
+         orderId == null ? null : ((Number) orderId).intValue(),
+         orderTotal == null ? null : ((Number) orderTotal).doubleValue());
    }
 }

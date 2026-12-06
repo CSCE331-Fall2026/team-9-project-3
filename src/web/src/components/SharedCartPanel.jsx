@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { getCategories, visibleItems } from '../lib/menu'
+import { formatMoney } from '../lib/order'
 import './order.css'
 import './sharedCart.css'
 
@@ -7,12 +8,13 @@ import './sharedCart.css'
 // A friend types that code to join the same cart. Everyone in the cart can add menu items,
 // and all the items show here. None of this places an order.
 function SharedCartPanel({ sharedCart, shared, menuItems }) {
-  const { cart, loading, creating, error, create } = sharedCart
+  const { cart, loading, creating, closing, error, create, close } = sharedCart
   const [copied, setCopied] = useState(false)
   const [codeInput, setCodeInput] = useState('')
   const [pickedId, setPickedId] = useState('')
 
   const hosting = Boolean(cart) && !shared.joined
+  const placed = shared.cart?.status === 'placed' && shared.cart?.orderId
   const message = error || shared.error
 
   // Sizes (Bowl, Plate, ...) only mean something inside a meal, so they are not offered here.
@@ -92,7 +94,9 @@ function SharedCartPanel({ sharedCart, shared, menuItems }) {
               Leave cart
             </button>
           </div>
-          <p className="shared-cart__note">No order has been placed yet.</p>
+          {placed ? <PlacedNote cart={shared.cart} /> : (
+            <p className="shared-cart__note">No order has been placed yet.</p>
+          )}
         </div>
       ) : null}
 
@@ -104,9 +108,14 @@ function SharedCartPanel({ sharedCart, shared, menuItems }) {
             <button type="button" className="secondary" onClick={copyCode}>
               Copy code
             </button>
+            <button type="button" className="secondary" onClick={close} disabled={closing || placed}>
+              {closing ? 'Closing…' : 'Close shared cart'}
+            </button>
             {copied ? <span role="status">Copied!</span> : null}
           </div>
-          <p className="shared-cart__note">No order has been placed yet.</p>
+          {placed ? <PlacedNote cart={shared.cart} /> : (
+            <p className="shared-cart__note">No order has been placed yet.</p>
+          )}
         </div>
       ) : null}
 
@@ -128,6 +137,7 @@ function SharedCartPanel({ sharedCart, shared, menuItems }) {
             </ul>
           )}
 
+          {placed ? null : (
           <form className="shared-cart__add" onSubmit={submitAdd}>
             <label htmlFor="shared-item">Add an item to this cart</label>
             <div className="shared-cart__actions">
@@ -152,12 +162,22 @@ function SharedCartPanel({ sharedCart, shared, menuItems }) {
               </button>
             </div>
           </form>
+          )}
           <p className="shared-cart__note">The list refreshes every few seconds.</p>
         </div>
       ) : null}
 
       {message ? <p className="error" role="alert">{message}</p> : null}
     </section>
+  )
+}
+
+function PlacedNote({ cart }) {
+  return (
+    <p className="order-saved" role="status">
+      Group pickup order #{cart.orderId} placed.
+      {cart.orderSubtotal == null ? '' : ` Subtotal ${formatMoney(cart.orderSubtotal)}.`}
+    </p>
   )
 }
 

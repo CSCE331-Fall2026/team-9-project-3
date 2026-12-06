@@ -13,7 +13,7 @@ export async function fetchMySharedCart(token) {
   return data.cart || null
 }
 
-// Closes the hosted shared cart so the next login does not restore the old code.
+// Host closes the shared cart on purpose. Sign-out does not call this.
 export async function closeMySharedCart(token) {
   if (!token) {
     return

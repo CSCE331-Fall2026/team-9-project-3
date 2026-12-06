@@ -10,15 +10,19 @@ public class SharedCart {
    private final String hostName;
    private final String status;
    private final String createdAt;
+   private final Integer orderId;
+   private final Double orderSubtotal;
 
    public SharedCart(int id, String joinCode, String hostEmail, String hostName, String status,
-      String createdAt) {
+      String createdAt, Integer orderId, Double orderSubtotal) {
       this.id = id;
       this.joinCode = joinCode;
       this.hostEmail = hostEmail;
       this.hostName = hostName;
       this.status = status;
       this.createdAt = createdAt;
+      this.orderId = orderId;
+      this.orderSubtotal = orderSubtotal;
    }
 
    public int getId() {
@@ -43,5 +47,13 @@ public class SharedCart {
 
    public String getCreatedAt() {
       return createdAt;
+   }
+
+   public Integer getOrderId() {
+      return orderId;
+   }
+
+   public Double getOrderSubtotal() {
+      return orderSubtotal;
    }
 }

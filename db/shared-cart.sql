@@ -10,8 +10,13 @@ CREATE TABLE IF NOT EXISTS shared_cart (
   host_email VARCHAR(100) NOT NULL,
   host_name VARCHAR(100),
   status VARCHAR(20) NOT NULL DEFAULT 'open',
-  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  order_id INT UNIQUE REFERENCES orders (id)
 );
+
+-- Sprint 3 #37. Safe to re-run on a Sprint 2 database. The host story sets this
+-- when the group order is placed; friends read it back on the cart.
+ALTER TABLE shared_cart ADD COLUMN IF NOT EXISTS order_id INT UNIQUE REFERENCES orders (id);
 
 CREATE TABLE IF NOT EXISTS shared_cart_item (
   id SERIAL PRIMARY KEY,

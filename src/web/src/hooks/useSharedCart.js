@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { createSharedCart, fetchMySharedCart } from '../api/sharedCarts'
+import { closeMySharedCart, createSharedCart, fetchMySharedCart } from '../api/sharedCarts'
 
 // The shared cart this customer hosts. It is loaded from the server when the page opens,
 // so it is still there after a refresh.
@@ -7,6 +7,7 @@ export function useSharedCart(token) {
   const [cart, setCart] = useState(null)
   const [loading, setLoading] = useState(true)
   const [creating, setCreating] = useState(false)
+  const [closing, setClosing] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -53,5 +54,19 @@ export function useSharedCart(token) {
     }
   }
 
-  return { cart, loading, creating, error, create }
+  // Host closes the cart for the group. Sign-out does not do this.
+  async function close() {
+    setClosing(true)
+    setError('')
+    try {
+      await closeMySharedCart(token)
+      setCart(null)
+    } catch (err) {
+      setError(String(err.message || err))
+    } finally {
+      setClosing(false)
+    }
+  }
+
+  return { cart, loading, creating, closing, error, create, close }
 }

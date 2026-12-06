@@ -4,7 +4,8 @@ All notable changes to the database schema and data set since Project 2 are docu
 
 ## Unreleased
 
-- (none yet for Sprint 3)
+- **Sign-out leaves the shared cart open (#38):** Customer sign-out still clears the personal cart and this browser’s join code. It no longer calls `POST /api/shared-carts/close-mine`. The host closes the cart with **Close shared cart**. **Leave cart** only drops the code in that browser. A closed cart still cannot take new items.
+- **Friends see a placed group order (#37):** `GET /api/shared-carts/{code}` keeps returning a cart after its status is `placed`, including `orderId` and `orderSubtotal` from `shared_cart.order_id`. The panel shows that order number and subtotal on the existing refresh and hides the add control. Re-run `db/shared-cart.sql` so `order_id` exists. Placing the group order is a separate story.
 
 ## Sprint 2
 

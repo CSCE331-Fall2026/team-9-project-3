@@ -17,10 +17,11 @@ psql "$DATABASE_URL" -f db/shared-cart.sql
 psql "$DATABASE_URL" -f db/menu-images.sql
 ```
 
-If the database already exists from an earlier Sprint, only run the image migration:
+If the database already exists from an earlier Sprint, run the later scripts again:
 
 ```bash
 psql "$DATABASE_URL" -f db/menu-images.sql
+psql "$DATABASE_URL" -f db/shared-cart.sql
 ```
 
 4. Put the same URL in Render as `DATABASE_URL` (and optionally in `local/db.txt` for laptop runs — see below).

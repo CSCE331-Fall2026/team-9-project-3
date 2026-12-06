@@ -307,8 +307,8 @@ public class App {
    }
 
    /**
-    * Closes the customer's open hosted shared cart. Called on sign-out so the next login
-    * starts with Create shared cart again.
+    * Closes the customer's open hosted shared cart. The host does this on purpose.
+    * Sign-out does not call this route.
     */
    private static void closeMySharedCart(Context ctx, AuthService authService,
       SharedCartDao sharedCartDao) throws AuthException {
@@ -343,7 +343,7 @@ public class App {
          Map<?, ?> body = ctx.bodyAsClass(Map.class);
          Object rawCode = body == null ? null : body.get("joinCode");
          String code = rawCode == null ? "" : String.valueOf(rawCode);
-         sendSharedCart(ctx, sharedCartDao, sharedCartDao.findOpenByCode(code));
+         sendSharedCart(ctx, sharedCartDao, sharedCartDao.findVisibleByCode(code));
       } catch (Exception e) {
          Map<String, String> error = new HashMap<String, String>();
          error.put("error", e.getMessage());
@@ -362,7 +362,7 @@ public class App {
       }
 
       try {
-         sendSharedCart(ctx, sharedCartDao, sharedCartDao.findOpenByCode(ctx.pathParam("code")));
+         sendSharedCart(ctx, sharedCartDao, sharedCartDao.findVisibleByCode(ctx.pathParam("code")));
       } catch (Exception e) {
          Map<String, String> error = new HashMap<String, String>();
          error.put("error", e.getMessage());
