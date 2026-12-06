@@ -5,10 +5,12 @@ import MenuGrid from '../components/MenuGrid'
 import TicketPanel from '../components/TicketPanel'
 import { useMenu } from '../hooks/useMenu'
 import { useOrder } from '../hooks/useOrder'
+import { usePageTitle } from '../lib/usePageTitle'
 
 // Cashier rings up meals the same way a customer builds them, then saves the order.
 function CashierMenu() {
   const { token } = useAuth()
+  usePageTitle('Cashier menu · Panda Express')
   const { items, loading, error } = useMenu()
   const order = useOrder(token)
   const [query, setQuery] = useState('')
@@ -55,8 +57,8 @@ function CashierMenu() {
           onChange={(e) => setQuery(e.target.value)}
           aria-label="Search menu items"
         />
-        {loading ? <p>Loading menu…</p> : null}
-        {error ? <p className="error">{error}</p> : null}
+        {loading ? <p role="status">Loading menu…</p> : null}
+        {error ? <p className="error" role="alert">{error}</p> : null}
         {!loading && !error && matches.length === 0 ? <p>No matching items.</p> : null}
         {matches.length > 0 ? (
           <MenuGrid items={matches} variant="cashier" onAdd={order.addItem} />

@@ -98,12 +98,12 @@
 
 .menu-card__category {
   font-size: 0.85rem;
-  opacity: 0.65;
+  color: #3a312b;
 }
 
 .menu-card__detail {
   font-size: 0.85rem;
-  opacity: 0.8;
+  color: #3a312b;
 }
 
 .menu-card--cashier .menu-card__detail {
@@ -135,6 +135,6 @@
 
 .menu-section__hint {
   margin: 0 0 1rem;
-  color: #555;
+  color: #3a312b;
   font-size: 0.95rem;
 }

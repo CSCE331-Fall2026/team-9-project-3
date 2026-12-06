@@ -9,6 +9,7 @@ All notable changes to the database schema and data set since Project 2 are docu
 - **Shared cart meals (#35):** A shared cart can hold a Bowl, Plate, Bigger Plate, or Kids Meal with the same side and entree counts as My cart. Sides and regular entrees are included in the size price. Premium entrees add their upcharge. Extras use their menu price. Each line shows who added it, the cart shows a subtotal, and you can remove your own line. Re-run `db/shared-cart.sql` for `shared_cart_meal` and `shared_cart_meal_item`.
 - **Menu layout (#42):** My cart is above Shared cart. With a shared cart open, picture cards can add a side, appetizer, or drink to that cart.
 - **Host places one pickup order (#36):** `POST /api/shared-carts/{code}/checkout` writes one pickup order priced from `menu_item`, sets `shared_cart.order_id`, and marks the cart `placed` so the code stops taking items. Calling it again returns that same order. An empty cart is refused.
+- **WCAG 2.2 AA on the live screens (#40):** Each route sets its own document title. Category filters are buttons with a pressed state. Focus stays visible. Faded labels use a darker text color. The cashier menu and status page announce loading and errors. The inventory table scrolls inside itself on a narrow screen.
 
 ## Sprint 2
 

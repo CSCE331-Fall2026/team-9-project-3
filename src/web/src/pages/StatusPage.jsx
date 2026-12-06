@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { usePageTitle } from '../lib/usePageTitle'
 
 export default function StatusPage() {
   const { apiBase, user, logout } = useAuth()
+  usePageTitle('Status · Panda Express')
   const [health, setHealth] = useState({ status: 'loading' })
   const [menu, setMenu] = useState([])
   const [menuError, setMenuError] = useState('')
@@ -80,13 +82,13 @@ export default function StatusPage() {
           </span>
         </p>
         <p className="meta">Endpoint: <code>{apiBase}/api/health</code></p>
-        {health.message ? <p className="error">{health.message}</p> : null}
+        {health.message ? <p className="error" role="alert">{health.message}</p> : null}
       </section>
 
       <section className="menu">
         <h2>Live menu</h2>
-        {menuError ? <p className="error">{menuError}</p> : null}
-        {!menuError && menu.length === 0 ? <p>Loading menu…</p> : null}
+        {menuError ? <p className="error" role="alert">{menuError}</p> : null}
+        {!menuError && menu.length === 0 ? <p role="status">Loading menu…</p> : null}
         {menu.length > 0 ? (
           <ul className="menu-list">
             {menu.map((item) => (

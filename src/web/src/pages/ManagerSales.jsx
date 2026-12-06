@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { usePageTitle } from '../lib/usePageTitle'
 import { useSalesSummary } from '../hooks/useSalesSummary'
 import { formatMoney } from '../lib/order'
 import { SALES_WINDOWS, timeAgo, windowLabel } from '../lib/sales'
@@ -10,6 +11,7 @@ import '../components/sales.css'
 // Manager sales summary: order count and sales total for a chosen window, from the database.
 export default function ManagerSales() {
   const { token, logout } = useAuth()
+  usePageTitle('Sales · Panda Express')
   const [days, setDays] = useState(1)
   const { summary, loading, error, refresh } = useSalesSummary(days, token)
 
