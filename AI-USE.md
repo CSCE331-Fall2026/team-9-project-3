@@ -18,3 +18,4 @@
 | 2026-11-20 | Cursor | Demo hardening: applied Neon `shared_cart_item` (`db/shared-cart.sql`) for the sign-in shared-cart error.|
 | 2026-11-29 | Cursor | drafted skeleton for user study 2|
 | 2026-12-06 | Claude | Sprint 3 #39 cashier group ticket: helped write `TicketDao`, the `/api/cashier/tickets` endpoint, and the Pickup tickets page (useTickets, TicketCard, CashierTickets). Tested locally against Postgres and in Chrome with a real group checkout before committing. |
+| 2026-12-06 | Claude | Sprint 3 #41 final docs: helped write `docs/index.html`, update the README demo path, links, and database load order, group the Sprint 3 changelog, hide the menu placeholder row in `GET /api/menu`, and fix the status page loading state. Ran the full two-customer demo locally in Chrome before committing. |
