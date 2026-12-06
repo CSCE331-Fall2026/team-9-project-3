@@ -62,6 +62,8 @@ Shared cart (customer sign-in required): `POST /api/shared-carts` creates one an
 
 Sales summary (manager sign-in required): `GET /api/manager/sales-summary?days=7` returns the order count, sales total, average order, and latest orders for the last 1, 7, or 30 days. The page is `/manager/sales`.
 
+Pickup tickets (cashier sign-in required): `GET /api/cashier/tickets` returns the 20 newest pickup orders. A placed shared cart is one group ticket with each line, who added it, and its price. A personal pickup order is its own ticket. The page is `/cashier/tickets`, linked from the cashier home.
+
 ### Web
 ```bash
 cd src/web

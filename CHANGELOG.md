@@ -10,6 +10,7 @@ All notable changes to the database schema and data set since Project 2 are docu
 - **Menu layout (#42):** My cart is above Shared cart. With a shared cart open, picture cards can add a side, appetizer, or drink to that cart.
 - **Host places one pickup order (#36):** `POST /api/shared-carts/{code}/checkout` writes one pickup order priced from `menu_item`, sets `shared_cart.order_id`, and marks the cart `placed` so the code stops taking items. Calling it again returns that same order. An empty cart is refused.
 - **WCAG 2.2 AA on the live screens (#40):** Each route sets its own document title. Category filters are buttons with a pressed state. Focus stays visible. Faded labels use a darker text color. The cashier menu and status page announce loading and errors. The inventory table scrolls inside itself on a narrow screen.
+- **Cashier group ticket (#39):** Added `GET /api/cashier/tickets` (cashier only). It returns the 20 newest pickup orders. A placed shared cart (found through `shared_cart.order_id`) is one group ticket, and its lines come from the cart's meals and items, so each line shows who added it and its price. A personal pickup order is its own ticket, with its meal parts shown as one meal line. The subtotal is the saved `orders.total`, the same number the host and friends see. The cashier opens it from **Pickup tickets** on the cashier home (`/cashier/tickets`). Read only. No schema or data change.
 
 ## Sprint 2
 
