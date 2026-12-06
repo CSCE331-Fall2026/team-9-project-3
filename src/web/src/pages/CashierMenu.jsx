@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import GroupPickupTickets from '../components/GroupPickupTickets'
 import MenuGrid from '../components/MenuGrid'
 import TicketPanel from '../components/TicketPanel'
 import { useMenu } from '../hooks/useMenu'
@@ -35,6 +36,8 @@ function CashierMenu() {
           <Link className="text-link" to="/cashier">Back to cashier home</Link>
         </div>
       </header>
+
+      <GroupPickupTickets token={token} />
 
       <TicketPanel
         ticket={order.ticket}

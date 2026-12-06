@@ -37,7 +37,7 @@ public class App {
       OrderDao orderDao = new OrderDao();
       InventoryDao inventoryDao = new InventoryDao();
       SalesSummaryDao salesSummaryDao = new SalesSummaryDao();
-      SharedCartDao sharedCartDao = new SharedCartDao();
+      SharedCartDao sharedCartDao = new SharedCartDao(orderDao);
       AuthService authService = buildAuthService();
 
       Javalin app = Javalin.create(config -> {
@@ -66,14 +66,24 @@ public class App {
       app.post("/api/orders", ctx -> createOrder(ctx, authService, orderDao, false));
       app.post("/api/customer/orders", ctx -> createOrder(ctx, authService, orderDao, true));
 
-      app.post("/api/shared-carts", ctx -> createSharedCart(ctx, authService, sharedCartDao));
-      app.get("/api/shared-carts/mine", ctx -> mySharedCart(ctx, authService, sharedCartDao));
-      app.post("/api/shared-carts/close-mine",
-         ctx -> closeMySharedCart(ctx, authService, sharedCartDao));
-      app.post("/api/shared-carts/join", ctx -> joinSharedCart(ctx, authService, sharedCartDao));
-      app.get("/api/shared-carts/{code}", ctx -> viewSharedCart(ctx, authService, sharedCartDao));
-      app.post("/api/shared-carts/{code}/items",
-         ctx -> addSharedCartItem(ctx, authService, sharedCartDao));
+      app.post("/api/shared-carts", ctx -> sharedCart(ctx, authService, sharedCartDao::create, 201, false));
+      app.get("/api/shared-carts/mine", ctx -> sharedCart(ctx, authService, sharedCartDao::mine, 200, true));
+      app.post("/api/shared-carts/join", ctx -> sharedCart(ctx, authService,
+         customer -> sharedCartDao.view(readJoinCode(ctx), customer), 200, false));
+      app.get("/api/shared-carts/{code}", ctx -> sharedCart(ctx, authService,
+         customer -> sharedCartDao.view(ctx.pathParam("code"), customer), 200, false));
+      app.post("/api/shared-carts/{code}/items", ctx -> sharedCart(ctx, authService,
+         customer -> sharedCartDao.addItem(ctx.pathParam("code"), customer,
+            readInteger(readSharedBody(ctx).get("menuItemId"), "Choose a menu item.")), 200, false));
+      app.post("/api/shared-carts/{code}/meals", ctx -> sharedCart(ctx, authService,
+         customer -> sharedCartDao.addMeal(ctx.pathParam("code"), customer,
+            readMeal(readSharedBody(ctx))), 200, false));
+      app.post("/api/shared-carts/{code}/remove", ctx -> sharedCart(ctx, authService,
+         customer -> sharedCartDao.remove(ctx.pathParam("code"), customer,
+            readInteger(readSharedBody(ctx).get("lineId"), "Choose a cart line.")), 200, false));
+      app.post("/api/shared-carts/{code}/checkout", ctx -> sharedCart(ctx, authService,
+         customer -> sharedCartDao.checkout(ctx.pathParam("code"), customer), 200, false));
+      app.get("/api/cashier/group-orders", ctx -> groupOrders(ctx, authService, orderDao));
 
       app.exception(AuthException.class, (e, ctx) -> {
          Map<String, String> error = new HashMap<String, String>();
@@ -259,173 +269,69 @@ public class App {
       }
    }
 
-   /**
-    * Creates a fresh shared cart for the signed-in customer and returns its join code.
-    * Any open cart they already host is closed first so each create gets a new code.
-    * Reply: {"cart": {"id": 1, "joinCode": "K7QM4P", "hostName": "...", "status": "open", ...}}
-    */
-   private static void createSharedCart(Context ctx, AuthService authService,
-      SharedCartDao sharedCartDao) throws AuthException {
+   private static void groupOrders(Context ctx, AuthService authService, OrderDao orderDao)
+      throws AuthException {
+      Employee user = authService.requireUser(ctx.header("Authorization"));
+      if (!"cashier".equalsIgnoreCase(user.getRole())) {
+         ctx.status(403).json(Map.of("error", "Only a cashier can view group pickup tickets."));
+         return;
+      }
+      try {
+         ctx.json(orderDao.groupTickets());
+      } catch (Exception e) {
+         ctx.status(500).json(Map.of("error", "Could not load group pickup tickets. Please try again."));
+         System.err.println("Could not load group pickup tickets: " + e.getMessage());
+      }
+   }
+
+   private static void sharedCart(Context ctx, AuthService authService, CartRequest request,
+      int status, boolean allowMissing) throws AuthException {
       Employee customer = requireCustomer(ctx, authService);
       if (customer == null) {
          return;
       }
-
       try {
-         sharedCartDao.closeOpenByHost(customer.getEmail());
-         SharedCart cart = sharedCartDao.create(customer.getEmail(), customer.getName());
-         Map<String, Object> body = new HashMap<String, Object>();
+         SharedCart cart = request.apply(customer);
+         if (cart == null && !allowMissing) {
+            ctx.status(404).json(Map.of("error", "That code did not match a shared cart. Check it and try again."));
+            return;
+         }
+         Map<String, Object> body = new HashMap<>();
          body.put("cart", cart);
-         ctx.status(201).json(body);
+         ctx.status(status).json(body);
+      } catch (IllegalArgumentException e) {
+         ctx.status(400).json(Map.of("error", e.getMessage()));
+      } catch (SecurityException e) {
+         ctx.status(403).json(Map.of("error", e.getMessage()));
       } catch (Exception e) {
-         Map<String, String> error = new HashMap<String, String>();
-         error.put("error", e.getMessage());
-         ctx.status(500).json(error);
+         ctx.status(500).json(Map.of("error", "Could not load or update the shared cart. Please try again."));
+         System.err.println("Shared cart request failed: " + e.getMessage());
       }
    }
 
-   /**
-    * The signed-in customer's open shared cart, so it is still there after a refresh.
-    * Reply: {"cart": {...}} or {"cart": null} when they have not made one.
-    */
-   private static void mySharedCart(Context ctx, AuthService authService,
-      SharedCartDao sharedCartDao) throws AuthException {
-      Employee customer = requireCustomer(ctx, authService);
-      if (customer == null) {
-         return;
-      }
-
-      try {
-         Map<String, Object> body = new HashMap<String, Object>();
-         body.put("cart", sharedCartDao.findOpenByHost(customer.getEmail()));
-         ctx.json(body);
-      } catch (Exception e) {
-         Map<String, String> error = new HashMap<String, String>();
-         error.put("error", e.getMessage());
-         ctx.status(500).json(error);
-      }
-   }
-
-   /**
-    * Closes the customer's open hosted shared cart. Called on sign-out so the next login
-    * starts with Create shared cart again.
-    */
-   private static void closeMySharedCart(Context ctx, AuthService authService,
-      SharedCartDao sharedCartDao) throws AuthException {
-      Employee customer = requireCustomer(ctx, authService);
-      if (customer == null) {
-         return;
-      }
-
-      try {
-         sharedCartDao.closeOpenByHost(customer.getEmail());
-         ctx.status(204);
-      } catch (Exception e) {
-         Map<String, String> error = new HashMap<String, String>();
-         error.put("error", e.getMessage());
-         ctx.status(500).json(error);
-      }
-   }
-
-   /**
-    * A customer joins a shared cart with the code the host gave them.
-    * Body: {"joinCode": "K7QM4P"}
-    * Reply: {"cart": {...}, "items": [...]}, or 404 with an error for a wrong or closed code.
-    */
-   private static void joinSharedCart(Context ctx, AuthService authService,
-      SharedCartDao sharedCartDao) throws AuthException {
-      Employee customer = requireCustomer(ctx, authService);
-      if (customer == null) {
-         return;
-      }
-
+   private static Map<?, ?> readSharedBody(Context ctx) {
       try {
          Map<?, ?> body = ctx.bodyAsClass(Map.class);
-         Object rawCode = body == null ? null : body.get("joinCode");
-         String code = rawCode == null ? "" : String.valueOf(rawCode);
-         sendSharedCart(ctx, sharedCartDao, sharedCartDao.findOpenByCode(code));
+         if (body != null) {
+            return body;
+         }
       } catch (Exception e) {
-         Map<String, String> error = new HashMap<String, String>();
-         error.put("error", e.getMessage());
-         ctx.status(500).json(error);
+         throw new IllegalArgumentException("Send a valid JSON object.");
       }
+      throw new IllegalArgumentException("Send a valid JSON object.");
    }
 
-   /**
-    * The current cart and its items, for refreshing or polling. Same reply as joining.
-    */
-   private static void viewSharedCart(Context ctx, AuthService authService,
-      SharedCartDao sharedCartDao) throws AuthException {
-      Employee customer = requireCustomer(ctx, authService);
-      if (customer == null) {
-         return;
+   private static String readJoinCode(Context ctx) {
+      Object code = readSharedBody(ctx).get("joinCode");
+      if (code instanceof String value && !value.isBlank()) {
+         return value;
       }
-
-      try {
-         sendSharedCart(ctx, sharedCartDao, sharedCartDao.findOpenByCode(ctx.pathParam("code")));
-      } catch (Exception e) {
-         Map<String, String> error = new HashMap<String, String>();
-         error.put("error", e.getMessage());
-         ctx.status(500).json(error);
-      }
+      throw new IllegalArgumentException("Enter the code your friend gave you.");
    }
 
-   /**
-    * Adds one of a menu item to the cart. Works for the host and for people who joined.
-    * Body: {"menuItemId": 24}
-    * Reply: the cart and its items, like joining. 404 for a wrong or closed code, 400 when the
-    * item is missing or not available.
-    */
-   private static void addSharedCartItem(Context ctx, AuthService authService,
-      SharedCartDao sharedCartDao) throws AuthException {
-      Employee customer = requireCustomer(ctx, authService);
-      if (customer == null) {
-         return;
-      }
-
-      try {
-         SharedCart cart = sharedCartDao.findOpenByCode(ctx.pathParam("code"));
-         if (cart == null) {
-            sendSharedCart(ctx, sharedCartDao, null);
-            return;
-         }
-
-         Map<?, ?> body = ctx.bodyAsClass(Map.class);
-         Object rawId = body == null ? null : body.get("menuItemId");
-         if (!(rawId instanceof Number)) {
-            Map<String, String> error = new HashMap<String, String>();
-            error.put("error", "Pick a menu item to add.");
-            ctx.status(400).json(error);
-            return;
-         }
-
-         if (!sharedCartDao.addItem(cart.getId(), ((Number) rawId).intValue(),
-            customer.getEmail(), customer.getName())) {
-            Map<String, String> error = new HashMap<String, String>();
-            error.put("error", "That item is not available.");
-            ctx.status(400).json(error);
-            return;
-         }
-         sendSharedCart(ctx, sharedCartDao, cart);
-      } catch (Exception e) {
-         Map<String, String> error = new HashMap<String, String>();
-         error.put("error", e.getMessage());
-         ctx.status(500).json(error);
-      }
-   }
-
-   // Sends the cart and its items, or a 404 when the code did not match an open cart.
-   private static void sendSharedCart(Context ctx, SharedCartDao sharedCartDao, SharedCart cart) {
-      if (cart == null) {
-         Map<String, String> error = new HashMap<String, String>();
-         error.put("error", "That code did not match an open shared cart. Check it and try again.");
-         ctx.status(404).json(error);
-         return;
-      }
-      Map<String, Object> body = new HashMap<String, Object>();
-      body.put("cart", cart);
-      body.put("items", sharedCartDao.loadItems(cart.getId()));
-      ctx.json(body);
+   @FunctionalInterface
+   private interface CartRequest {
+      SharedCart apply(Employee customer) throws Exception;
    }
 
    // Signed-in customer, or null after sending a 403 when an employee calls a customer route.
@@ -456,16 +362,21 @@ public class App {
             throw new IllegalArgumentException("Each meal needs a sizeId, sideIds, and entreeIds.");
          }
          Map<?, ?> meal = (Map<?, ?>) rawMeal;
-         Object sizeId = meal.get("sizeId");
-         if (!(sizeId instanceof Number)) {
-            throw new IllegalArgumentException("Each meal needs a sizeId.");
-         }
-         meals.add(new MealSelection(
-            ((Number) sizeId).intValue(),
-            readIdList(meal.get("sideIds"), "sideIds"),
-            readIdList(meal.get("entreeIds"), "entreeIds")));
+         meals.add(readMeal(meal));
       }
       return meals;
+   }
+
+   private static MealSelection readMeal(Map<?, ?> meal) {
+      return new MealSelection(readInteger(meal.get("sizeId"), "Each meal needs a sizeId."),
+         readIdList(meal.get("sideIds"), "sideIds"), readIdList(meal.get("entreeIds"), "entreeIds"));
+   }
+
+   private static int readInteger(Object value, String message) {
+      if (value instanceof Integer id) {
+         return id;
+      }
+      throw new IllegalArgumentException(message);
    }
 
    private static List<Integer> readIdList(Object raw, String label) {
@@ -474,10 +385,7 @@ public class App {
       }
       List<Integer> ids = new ArrayList<Integer>();
       for (Object value : (List<?>) raw) {
-         if (!(value instanceof Number)) {
-            throw new IllegalArgumentException(label + " must be menu item ids.");
-         }
-         ids.add(Integer.valueOf(((Number) value).intValue()));
+         ids.add(readInteger(value, label + " must be menu item ids."));
       }
       return ids;
    }

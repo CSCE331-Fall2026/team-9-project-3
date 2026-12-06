@@ -51,7 +51,7 @@ export default function ManagerInventory() {
         {loading && <p role="status">Loading inventory…</p>}
         {error && <p className="error" role="alert">{error} Use Refresh inventory to retry.</p>}
         {!loading && !error && (items.length === 0 ? <p role="status">No inventory items found.</p> : (
-          <div className="inventory-table-scroll">
+          <div className="inventory-table-scroll" role="region" aria-label="Inventory table" tabIndex={0}>
             <table className="inventory-table">
               <caption>Inventory quantities from the live database</caption>
               <thead><tr>

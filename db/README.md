@@ -17,11 +17,17 @@ psql "$DATABASE_URL" -f db/shared-cart.sql
 psql "$DATABASE_URL" -f db/menu-images.sql
 ```
 
-If the database already exists from an earlier Sprint, only run the image migration:
+For existing databases, apply the customer identity and shared cart scripts
+before deploying the Sprint 3 API. Both scripts can be run again on an upgraded database.
 
 ```bash
-psql "$DATABASE_URL" -f db/menu-images.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/migrations/001-customer-google-subject.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/shared-cart.sql
 ```
+
+Existing shared cart entries are preserved. Loose entrées from Sprint 2 and
+items that are unavailable must be removed before checkout. Use a meal size to
+add entrées to a shared order.
 
 4. Put the same URL in Render as `DATABASE_URL` (and optionally in `local/db.txt` for laptop runs — see below).
 5. For employee Google login:

@@ -63,7 +63,7 @@ function TicketPanel({
               {meal.sides.map((item, index) => (
                 <li key={`side-${item.id}-${index}`}>
                   <span>Side: {item.name}</span>
-                  <button type="button" className="secondary" disabled={saving} onClick={() => actions.removeSide(meal.id, index)}>
+                  <button type="button" className="secondary" disabled={saving} onClick={() => actions.removeSide(meal.id, index)} aria-label={`Remove side ${item.name} from ${meal.size.name}`}>
                     Remove
                   </button>
                 </li>
@@ -74,7 +74,7 @@ function TicketPanel({
                     Entree: {item.name}
                     {Number(item.basePrice) > 0 ? ` (+${formatMoney(item.basePrice)})` : ''}
                   </span>
-                  <button type="button" className="secondary" disabled={saving} onClick={() => actions.removeEntree(meal.id, index)}>
+                  <button type="button" className="secondary" disabled={saving} onClick={() => actions.removeEntree(meal.id, index)} aria-label={`Remove entrée ${item.name} from ${meal.size.name}`}>
                     Remove
                   </button>
                 </li>

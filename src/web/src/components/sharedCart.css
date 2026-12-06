@@ -70,11 +70,13 @@
   font-size: 0.9rem;
 }
 
-.shared-cart__add {
-  margin: 1rem 0 0.75rem;
+.shared-cart__actions,
+.shared-cart__items li {
+  flex-wrap: wrap;
+  align-items: center;
 }
 
-.shared-cart__add label {
-  display: block;
-  margin-bottom: 0.4rem;
+.shared-cart__by {
+  opacity: 1;
+  color: #555;
 }

@@ -6,6 +6,20 @@ All notable changes to the database schema and data set since Project 2 are docu
 
 - (none yet for Sprint 3)
 
+## Sprint 3 release candidate
+
+- Shared carts support complete meals, menu prices, premium upcharges, subtotals,
+  and removal by the contributor or host. Sign-out clears the browser session
+  while the group cart remains open.
+- The host can place one pickup order for the group. Friends see the same order
+  number and subtotal, and the cashier can expand the single group ticket.
+- The personal cart appears first, and menu picture cards offer shared-cart
+  additions whenever a cart is open.
+- Menu filters announce their selection. Keyboard focus, item action labels,
+  checkout announcements and narrow layouts were updated.
+- Apply `db/shared-cart.sql` before deploying. The README includes the demo and
+  release checks.
+
 ## Sprint 2
 
 - **Customer pickup submit (#22):** Added `POST /api/customer/orders` (customer auth). Places a personal cart as a pickup order (`order_type = pickup`, `status = placed`). Customer UI: **Place pickup order** with order id + subtotal confirmation; empty cart cannot submit.

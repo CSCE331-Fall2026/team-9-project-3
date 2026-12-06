@@ -25,3 +25,15 @@ body {
 #root {
   min-height: 100vh;
 }
+
+:focus-visible {
+  outline: 2px solid #26204d;
+  outline-offset: 2px;
+}
+
+button,
+input,
+select,
+summary {
+  min-block-size: 24px;
+}

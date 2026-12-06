@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import { addSharedCartItem, fetchSharedCart, joinSharedCart } from '../api/sharedCarts'
+import { useEffect, useRef, useState } from 'react'
+import { fetchSharedCart, joinSharedCart, updateSharedCart } from '../api/sharedCarts'
 import { clearJoinedSharedCartCode } from '../lib/sessionCleanup'
 
 const STORAGE_KEY = 'team9.pos.sharedCartCode'
@@ -21,121 +21,102 @@ function saveCode(code) {
       clearJoinedSharedCartCode()
     }
   } catch {
-    // Storage can be blocked. The cart still works until the page is refreshed.
+    // The cart stays usable in memory when storage is blocked.
   }
 }
 
-// The items in the shared cart this customer is working in.
-// hostCode is the code of the cart they host (if any). A code they joined with wins over it.
-// The cart lives on the server. The joined code is remembered in this browser so a refresh
-// keeps you in the cart, and the items are re-fetched every few seconds so friends' items show up.
-export function useSharedCartItems(token, hostCode) {
+export function useSharedCartItems(token, hostedCart) {
   const [joinedCode, setJoinedCode] = useState(readSavedCode)
-  const [cart, setCart] = useState(null)
-  const [items, setItems] = useState([])
-  const [joining, setJoining] = useState(false)
-  const [adding, setAdding] = useState(false)
+  const [snapshot, setSnapshot] = useState(null)
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [refreshError, setRefreshError] = useState(null)
+  const mutation = useRef({ running: false, version: 0 })
+  const code = joinedCode || hostedCart?.joinCode || ''
+  const cart = snapshot?.joinCode === code ? snapshot : joinedCode ? null : hostedCart
 
-  const code = joinedCode || hostCode || ''
-
-  const applyReply = useCallback((reply) => {
-    setCart(reply.cart)
-    setItems(reply.items || [])
-  }, [])
-
-  // Load the cart now and every few seconds. Late answers from an old code are ignored.
   useEffect(() => {
-    if (!token || !code) {
-      return undefined
-    }
+    if (!token || !code) return
 
-    let cancelled = false
+    const poll = { fetching: false, cancelled: false }
 
     async function refresh() {
+      if (poll.fetching || mutation.current.running) return
+      poll.fetching = true
+      const { version } = mutation.current
       try {
-        const reply = await fetchSharedCart(code, token)
-        if (!cancelled) {
-          applyReply(reply)
-          setError('')
+        const found = await fetchSharedCart(code, token)
+        if (!poll.cancelled && version === mutation.current.version) {
+          setSnapshot(found)
+          setRefreshError(null)
         }
       } catch (err) {
-        if (!cancelled) {
-          const message = String(err.message || err)
-          setError(message)
-          // Drop a stale saved join code so sign-in / hosting can recover.
-          if (joinedCode && /did not match an open shared cart/i.test(message)) {
+        if (!poll.cancelled && version === mutation.current.version) {
+          if (joinedCode && err.status === 404) {
             saveCode('')
             setJoinedCode('')
-            setCart(null)
-            setItems([])
+            setError(err.message)
+          } else {
+            setRefreshError({ code, message: err.message })
           }
         }
+      } finally {
+        poll.fetching = false
       }
     }
 
     refresh()
     const timer = setInterval(refresh, POLL_MS)
     return () => {
-      cancelled = true
+      poll.cancelled = true
       clearInterval(timer)
     }
-  }, [token, code, applyReply])
+  }, [token, code, joinedCode])
 
-  async function join(enteredCode) {
-    const trimmed = String(enteredCode || '').trim()
-    if (!trimmed) {
-      setError('Enter the code your friend gave you.')
-      return false
-    }
-    setJoining(true)
+  async function run(request) {
+    if (mutation.current.running) return false
+    mutation.current.running = true
+    mutation.current.version += 1
+    setBusy(true)
     setError('')
     try {
-      const reply = await joinSharedCart(trimmed, token)
-      saveCode(reply.cart.joinCode)
-      setJoinedCode(reply.cart.joinCode)
-      applyReply(reply)
+      const result = await request()
+      setSnapshot(result)
+      setRefreshError(null)
       return true
     } catch (err) {
-      setError(String(err.message || err))
+      setError(err.message)
       return false
     } finally {
-      setJoining(false)
+      mutation.current.running = false
+      setBusy(false)
     }
   }
 
-  async function addItem(menuItemId) {
-    setAdding(true)
-    setError('')
-    try {
-      applyReply(await addSharedCartItem(code, menuItemId, token))
-    } catch (err) {
-      setError(String(err.message || err))
-    } finally {
-      setAdding(false)
-    }
+  function join(enteredCode) {
+    return run(async () => {
+      const found = await joinSharedCart(enteredCode.trim(), token)
+      saveCode(found.joinCode)
+      setJoinedCode(found.joinCode)
+      return found
+    })
   }
 
-  // Stop working in a joined cart. This does not delete the cart for the others.
   function leave() {
+    mutation.current.version += 1
     saveCode('')
     setJoinedCode('')
-    setCart(null)
-    setItems([])
+    setSnapshot(null)
     setError('')
   }
 
-  // With no code there is no cart, whatever was loaded before.
   return {
-    code,
-    cart: code ? cart : null,
-    items: code ? items : [],
+    cart,
     joined: Boolean(joinedCode),
-    joining,
-    adding,
-    error,
+    busy,
+    error: error || (refreshError?.code === code ? refreshError.message : ''),
     join,
-    addItem,
     leave,
+    update: (action, body = {}) => run(() => updateSharedCart(code, action, body, token)),
   }
 }

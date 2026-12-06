@@ -6,7 +6,7 @@ import './menu.css'
 
 // Tabs + list of cards. Owns which category is selected.
 // onAdd and addDisabled are passed to each card when the page can add items.
-function MenuGrid({ items, variant = 'customer', onAdd, addDisabled = false }) {
+function MenuGrid({ items, variant = 'customer', onAdd, addDisabled = false, onAddShared, sharedDisabled }) {
   const [active, setActive] = useState(null)
 
   const shown = visibleItems(items)
@@ -26,6 +26,8 @@ function MenuGrid({ items, variant = 'customer', onAdd, addDisabled = false }) {
             variant={variant}
             onAdd={onAdd}
             addDisabled={addDisabled}
+            onAddShared={onAddShared}
+            sharedDisabled={sharedDisabled}
           />
         ))}
       </ul>

@@ -6,7 +6,7 @@ export async function apiGet(path, token) {
   const res = await fetch(`${API_BASE}${path}`, { headers })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
-    throw new Error(data.error || `Request to ${path} failed (${res.status})`)
+    throw Object.assign(new Error(data.error || `Request to ${path} failed (${res.status})`), { status: res.status })
   }
   return data
 }
@@ -23,7 +23,7 @@ export async function apiPost(path, body, token) {
   })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
-    throw new Error(data.error || `Request to ${path} failed (${res.status})`)
+    throw Object.assign(new Error(data.error || `Request to ${path} failed (${res.status})`), { status: res.status })
   }
   return data
 }

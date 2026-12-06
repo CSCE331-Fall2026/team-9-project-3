@@ -10,7 +10,7 @@ A publicly hosted web POS and ordering system for Panda Express that supports ca
 
 ## Current sprint
 
-Sprint 2 is closed. Planned **28** points (#21–#27); completed **28**. Sprint 3 is planned at **26** points (#35–#42), under Sprint 2’s velocity. Owners: Jack #36+#40, Nevin #35+#42, Dishant #39+#41, Ayaan #37+#38. Demo target: two customers on one shared cart, the host places one pickup order, and friends and the cashier see that group ticket. User study 2 also adds a 1-point menu fix (#42): My cart above Shared cart, and add shared items from the picture cards. Stories: `sprint-materials/sprint3-issue-drafts.md`. Goals: `sprint-materials/sprint-goals.md`. Study: `sprint-materials/user-study-2.md`. Sprint 2 record: `sprint-materials/sprint2-meetings.md`, `sprint-materials/sprint2-burn-up.jpg`. Board: link above. After pulling shared-cart changes, run `db/shared-cart.sql` on Neon so `shared_cart_item` exists.
+Sprint 2 is closed. Planned **28** points (#21–#27); completed **28**. Sprint 3 is planned at **26** points (#35–#42), under Sprint 2’s velocity. Owners: Jack #36+#40, Nevin #35+#42, Dishant #39+#41, Ayaan #37+#38. Demo target: two customers on one shared cart, the host places one pickup order, and friends and the cashier see that group ticket. User study 2 also adds a 1-point menu fix (#42): My cart above Shared cart, and add shared items from the picture cards. Stories: `sprint-materials/sprint3-issue-drafts.md`. Goals: `sprint-materials/sprint-goals.md`. Study: `sprint-materials/user-study-2.md`. Sprint 2 record: `sprint-materials/sprint2-meetings.md`, `sprint-materials/sprint2-burn-up.jpg`. Board: link above. Apply the database scripts in the Sprint 3 demo section before deploying these changes.
 
 ## Roles
 | Name | Role |
@@ -58,7 +58,7 @@ Health: `http://localhost:8080/api/health` · Menu: `http://localhost:8080/api/m
 
 Create order (cashier sign-in required): `POST /api/orders` with `{"items": [{"menuItemId": 2, "quantity": 1}]}`. Returns the new `orderId` and `subtotal`.
 
-Shared cart (customer sign-in required): `POST /api/shared-carts` creates one and returns its `joinCode` (or the open cart the customer already hosts). `GET /api/shared-carts/mine` returns that cart, or `null`. `POST /api/shared-carts/join` with `{"joinCode": "K7QM4P"}` joins a cart (404 for a wrong or closed code). `GET /api/shared-carts/{code}` returns the cart and its items. `POST /api/shared-carts/{code}/items` with `{"menuItemId": 24}` adds an item. Needs `db/shared-cart.sql` loaded.
+Shared cart (customer sign-in required): `POST /api/shared-carts` creates one and returns its `joinCode` (or the open cart the customer already hosts). `GET /api/shared-carts/mine` returns the hosted open cart, the most recent placed cart, or `null`. `POST /api/shared-carts/join` with `{"joinCode": "K7QM4P"}` joins a cart (404 for a wrong or closed code). `GET /api/shared-carts/{code}` returns the cart and its items. `POST /api/shared-carts/{code}/items` with `{"menuItemId": 24}` adds an extra. Use `/meals` with `sizeId`, `sideIds`, and `entreeIds` to add a meal, `/remove` with the returned `lineId` to remove a line, and `/checkout` to place an order as host. The cashier reads group tickets from `GET /api/cashier/group-orders`. Needs `db/shared-cart.sql` loaded.
 
 Sales summary (manager sign-in required): `GET /api/manager/sales-summary?days=7` returns the order count, sales total, average order, and latest orders for the last 1, 7, or 30 days. The page is `/manager/sales`.
 
@@ -120,3 +120,39 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/migrations/001-customer-google-sub
 ```
 
 Customers with sessions issued before this change need to sign in again.
+
+## Sprint 3 group pickup demo
+
+Use two separate browser profiles, each signed into a different customer Google
+account. Use a third profile signed into an employee account with the cashier role.
+
+1. On the host’s menu, confirm **My cart** is above **Shared cart**. Create a
+   shared cart and give the displayed code to the friend. The friend enters
+   it under **Have a code from a friend?** and joins.
+2. On the picture cards, add a Plate, Fried Rice, Honey Walnut Shrimp and
+   Original Orange Chicken to the shared meal. Select **Add meal to shared
+   cart**. With the seed prices the subtotal is $12.00, including the premium
+   entrée and the included side. The friend adds a Drink for a $14.50 subtotal.
+   Remove it and add it again to check both customers see the subtotal update.
+3. Sign the host out. Have the friend add or remove an item, then sign the host
+   back in. Check the host sees the same code and current items.
+4. Select **Place group pickup order** as the host. Both customers should see
+   the same order number and subtotal. The friend’s panel updates on its next
+   refresh, normally within five seconds.
+5. Open **Cashier → Menu → Group pickups** and select **Refresh group pickups**.
+   Expand the matching order number. It should appear once with the group’s
+   combined items, prices, and subtotal.
+
+Run the database scripts before deploying the matching API and web client.
+For an existing database, use the same configured connection as Render:
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/migrations/001-customer-google-subject.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/shared-cart.sql
+```
+
+Confirm the API health check, then run the demo on the deployed app. For the
+WCAG 2.2 AA release check, include manual keyboard, zoom/reflow, and screen
+reader checks on the deployed screens, including Google sign-in, live order
+announcements, and the cashier ticket. Record the observed results and link the
+demo in the release notes.

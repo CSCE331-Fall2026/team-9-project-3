@@ -5,261 +5,304 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 
+import pos.api.auth.Employee;
 import pos.api.db.Database;
+import pos.api.order.MealSelection;
+import pos.api.order.OrderDao;
+import pos.api.order.OrderLine;
 
-/**
- * JDBC reads and writes for shared_cart. Creating a cart never touches the orders table,
- * so making a shared cart does not submit an order.
- */
 public class SharedCartDao {
-   public static final String STATUS_OPEN = "open";
-   public static final String STATUS_CLOSED = "closed";
-
-   // No 0/O or 1/I/L, so a code read out loud or typed from a phone is hard to get wrong.
    private static final String CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
    private static final int CODE_LENGTH = 6;
-   private static final int MAX_CODE_TRIES = 10;
-
-   private static final String SELECT_COLUMNS =
-      "SELECT id, join_code, host_email, host_name, status, created_at FROM shared_cart";
+   private static final String CART_COLUMNS =
+      "SELECT id, join_code, host_email, host_name, status, created_at, order_id FROM shared_cart";
 
    private final Random random = new SecureRandom();
+   private final OrderDao orders;
 
-   /**
-    * Closes every open shared cart this customer hosts. Used on sign-out and before
-    * creating a fresh cart so a later login does not bring the old code back.
-    */
-   public void closeOpenByHost(String hostEmail) {
-      Connection conn = null;
-      try {
-         conn = Database.open();
-         PreparedStatement stmt = conn.prepareStatement(
-            "UPDATE shared_cart SET status = ? WHERE LOWER(host_email) = LOWER(?) AND status = ?");
-         stmt.setString(1, STATUS_CLOSED);
-         stmt.setString(2, hostEmail);
-         stmt.setString(3, STATUS_OPEN);
-         stmt.executeUpdate();
-         stmt.close();
-      } catch (Exception e) {
-         throw new RuntimeException("Could not close your shared cart: " + e.getMessage(), e);
-      } finally {
-         Database.close(conn);
+   public SharedCartDao(OrderDao orders) {
+      this.orders = orders;
+   }
+
+   public SharedCart mine(Employee customer) throws Exception {
+      try (Connection conn = Database.open()) {
+         conn.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
+         conn.setAutoCommit(false);
+         return mine(conn, customer, false);
       }
    }
 
-   /**
-    * The open shared cart this customer is hosting, or null if they have none.
-    * The host's page uses this after a refresh to find their cart again.
-    */
-   public SharedCart findOpenByHost(String hostEmail) {
-      Connection conn = null;
-      try {
-         conn = Database.open();
-         PreparedStatement stmt = conn.prepareStatement(
-            SELECT_COLUMNS + " WHERE LOWER(host_email) = LOWER(?) AND status = ? "
-            + "ORDER BY id DESC LIMIT 1");
-         stmt.setString(1, hostEmail);
-         stmt.setString(2, STATUS_OPEN);
-         ResultSet rows = stmt.executeQuery();
-
-         SharedCart found = null;
-         if (rows.next()) {
-            found = readRow(rows);
+   private SharedCart mine(Connection conn, Employee customer, boolean openOnly) throws Exception {
+      String condition = openOnly ? "status = 'open'" : "status IN ('open', 'placed')";
+      try (var stmt = conn.prepareStatement(CART_COLUMNS
+         + " WHERE LOWER(host_email) = LOWER(?) AND " + condition
+         + " ORDER BY (status = 'open') DESC, id DESC LIMIT 1")) {
+         stmt.setString(1, customer.getEmail());
+         try (var rows = stmt.executeQuery()) {
+            return rows.next() ? snapshot(conn, rows, customer) : null;
          }
-         rows.close();
-         stmt.close();
-         return found;
-      } catch (Exception e) {
-         throw new RuntimeException("Could not look up your shared cart: " + e.getMessage(), e);
-      } finally {
-         Database.close(conn);
       }
    }
 
-   /**
-    * The open shared cart with this join code, or null if there is none (wrong or closed code).
-    * Codes are matched ignoring case and spaces, so "k7qm4p " finds "K7QM4P".
-    */
-   public SharedCart findOpenByCode(String joinCode) {
-      if (joinCode == null) {
-         return null;
-      }
-      Connection conn = null;
-      try {
-         conn = Database.open();
-         PreparedStatement stmt = conn.prepareStatement(
-            SELECT_COLUMNS + " WHERE join_code = ? AND status = ?");
-         stmt.setString(1, joinCode.trim().toUpperCase());
-         stmt.setString(2, STATUS_OPEN);
-         ResultSet rows = stmt.executeQuery();
-
-         SharedCart found = null;
-         if (rows.next()) {
-            found = readRow(rows);
+   public SharedCart create(Employee customer) throws Exception {
+      try (Connection conn = Database.open()) {
+         conn.setAutoCommit(false);
+         try (var lock = conn.createStatement()) {
+            lock.execute("LOCK TABLE shared_cart IN SHARE ROW EXCLUSIVE MODE");
          }
-         rows.close();
-         stmt.close();
-         return found;
-      } catch (Exception e) {
-         throw new RuntimeException("Could not look up that join code: " + e.getMessage(), e);
-      } finally {
-         Database.close(conn);
+         SharedCart existing = mine(conn, customer, true);
+         if (existing != null) {
+            return existing;
+         }
+
+         try (var stmt = conn.prepareStatement(
+            "INSERT INTO shared_cart (join_code, host_email, host_name) VALUES (?, ?, LEFT(?, 100)) "
+            + "ON CONFLICT (join_code) DO NOTHING RETURNING id, join_code, host_email, host_name, "
+            + "status, created_at, order_id")) {
+            for (int attempt = 0; attempt < 10; attempt++) {
+               stmt.setString(1, newJoinCode(random));
+               stmt.setString(2, customer.getEmail());
+               stmt.setString(3, customer.getName());
+               try (var rows = stmt.executeQuery()) {
+                  if (rows.next()) {
+                     SharedCart cart = snapshot(conn, rows, customer);
+                     conn.commit();
+                     return cart;
+                  }
+               }
+            }
+         }
+      }
+      throw new IllegalStateException("Could not allocate a shared cart code.");
+   }
+
+   public SharedCart view(String code, Employee customer) throws Exception {
+      try (Connection conn = Database.open()) {
+         conn.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
+         conn.setAutoCommit(false);
+         return byCode(conn, code, customer);
       }
    }
 
-   /**
-    * Adds a menu item to a cart. Adding the same item again by the same person bumps the
-    * quantity instead of making a second line. Returns false if the item is not on the menu
-    * or is not available.
-    */
-   public boolean addItem(int cartId, int menuItemId, String email, String name) {
-      Connection conn = null;
-      try {
-         conn = Database.open();
-
-         // 1. Only items that are on the menu and available can be added.
-         PreparedStatement check = conn.prepareStatement(
-            "SELECT 1 FROM menu_item WHERE id = ? AND is_available = TRUE");
-         check.setInt(1, menuItemId);
-         ResultSet found = check.executeQuery();
-         boolean available = found.next();
-         found.close();
-         check.close();
-         if (!available) {
-            return false;
-         }
-
-         // 2. Add a new line, or add 1 to the quantity if this person already added this item.
-         // The unique index on (cart, item, person) makes this safe even if two taps arrive
-         // at the same moment.
-         PreparedStatement insert = conn.prepareStatement(
-            "INSERT INTO shared_cart_item (shared_cart_id, menu_item_id, added_by_email, "
-            + "added_by_name) VALUES (?, ?, ?, ?) "
+   public SharedCart addItem(String code, Employee customer, int menuItemId) throws Exception {
+      return update(code, customer, (conn, cart) -> {
+         orders.validateExtra(conn, menuItemId);
+         try (var stmt = conn.prepareStatement(
+            "INSERT INTO shared_cart_item (shared_cart_id, menu_item_id, added_by_email, added_by_name) "
+            + "VALUES (?, ?, ?, LEFT(?, 100)) "
             + "ON CONFLICT (shared_cart_id, menu_item_id, LOWER(added_by_email)) "
-            + "DO UPDATE SET quantity = shared_cart_item.quantity + 1");
-         insert.setInt(1, cartId);
-         insert.setInt(2, menuItemId);
-         insert.setString(3, email);
-         insert.setString(4, name);
-         insert.executeUpdate();
-         insert.close();
-         return true;
-      } catch (Exception e) {
-         throw new RuntimeException("Could not add that item: " + e.getMessage(), e);
-      } finally {
-         Database.close(conn);
-      }
-   }
-
-   /**
-    * Every line in a cart, oldest first, with the item's name and current price.
-    */
-   public List<SharedCartItem> loadItems(int cartId) {
-      List<SharedCartItem> items = new ArrayList<SharedCartItem>();
-      Connection conn = null;
-      try {
-         conn = Database.open();
-         PreparedStatement stmt = conn.prepareStatement(
-            "SELECT i.id, i.menu_item_id, m.name, m.base_price, i.quantity, "
-            + "i.added_by_email, i.added_by_name "
-            + "FROM shared_cart_item i JOIN menu_item m ON m.id = i.menu_item_id "
-            + "WHERE i.shared_cart_id = ? ORDER BY i.id");
-         stmt.setInt(1, cartId);
-         ResultSet rows = stmt.executeQuery();
-         while (rows.next()) {
-            items.add(new SharedCartItem(
-               rows.getInt("id"),
-               rows.getInt("menu_item_id"),
-               rows.getString("name"),
-               rows.getDouble("base_price"),
-               rows.getInt("quantity"),
-               rows.getString("added_by_email"),
-               rows.getString("added_by_name")));
+            + "DO UPDATE SET quantity = shared_cart_item.quantity + 1")) {
+            stmt.setInt(1, cart.id());
+            stmt.setInt(2, menuItemId);
+            stmt.setString(3, customer.getEmail());
+            stmt.setString(4, customer.getName());
+            stmt.executeUpdate();
          }
-         rows.close();
-         stmt.close();
-         return items;
-      } catch (Exception e) {
-         throw new RuntimeException("Could not load the cart items: " + e.getMessage(), e);
-      } finally {
-         Database.close(conn);
+      });
+   }
+
+   public SharedCart addMeal(String code, Employee customer, MealSelection meal) throws Exception {
+      return update(code, customer, (conn, cart) -> {
+         orders.validateMeal(conn, meal);
+         try (var stmt = conn.prepareStatement(
+            "INSERT INTO shared_cart_meal (shared_cart_id, size_id, side_ids, entree_ids, "
+            + "added_by_email, added_by_name) VALUES (?, ?, ?, ?, ?, LEFT(?, 100))")) {
+            stmt.setInt(1, cart.id());
+            stmt.setInt(2, meal.getSizeId());
+            stmt.setArray(3, conn.createArrayOf("integer", meal.getSideIds().toArray()));
+            stmt.setArray(4, conn.createArrayOf("integer", meal.getEntreeIds().toArray()));
+            stmt.setString(5, customer.getEmail());
+            stmt.setString(6, customer.getName());
+            stmt.executeUpdate();
+         }
+      });
+   }
+
+   public SharedCart remove(String code, Employee customer, int lineId) throws Exception {
+      return update(code, customer, (conn, cart) -> {
+         if (lineId == 0 || lineId == Integer.MIN_VALUE) {
+            throw new IllegalArgumentException("Choose a cart line to remove.");
+         }
+         String table = lineId < 0 ? "shared_cart_meal" : "shared_cart_item";
+         try (var stmt = conn.prepareStatement("DELETE FROM " + table
+            + " WHERE shared_cart_id = ? AND id = ? AND (? OR LOWER(added_by_email) = LOWER(?))")) {
+            stmt.setInt(1, cart.id());
+            stmt.setInt(2, Math.abs(lineId));
+            stmt.setBoolean(3, cart.host());
+            stmt.setString(4, customer.getEmail());
+            if (stmt.executeUpdate() == 0) {
+               throw new IllegalArgumentException("That line is no longer present or you cannot remove it.");
+            }
+         }
+      });
+   }
+
+   public SharedCart checkout(String code, Employee customer) throws Exception {
+      return transact(code, customer, (conn, cart) -> {
+         if (!cart.host()) {
+            throw new SecurityException("Only the host can place the shared order.");
+         }
+         if (cart.orderId() != null) {
+            return;
+         }
+         if (customer.getGoogleSubject() == null) {
+            throw new IllegalArgumentException("Sign out and sign in with Google again to place an order.");
+         }
+
+         List<OrderLine> extras = new ArrayList<>();
+         List<MealSelection> meals = new ArrayList<>();
+         try (var stmt = conn.prepareStatement(
+            "SELECT menu_item_id, quantity FROM shared_cart_item WHERE shared_cart_id = ? ORDER BY id")) {
+            stmt.setInt(1, cart.id());
+            try (var rows = stmt.executeQuery()) {
+               while (rows.next()) {
+                  extras.add(new OrderLine(rows.getInt(1), rows.getInt(2)));
+               }
+            }
+         }
+         try (var stmt = conn.prepareStatement(
+            "SELECT size_id, side_ids, entree_ids FROM shared_cart_meal WHERE shared_cart_id = ? ORDER BY id")) {
+            stmt.setInt(1, cart.id());
+            try (var rows = stmt.executeQuery()) {
+               while (rows.next()) {
+                  meals.add(new MealSelection(rows.getInt(1),
+                     Arrays.asList((Integer[]) rows.getArray(2).getArray()),
+                     Arrays.asList((Integer[]) rows.getArray(3).getArray())));
+               }
+            }
+         }
+
+         var order = orders.saveOrder(conn, extras, meals, customer);
+         try (var stmt = conn.prepareStatement("UPDATE shared_cart SET status = 'placed', order_id = ? WHERE id = ?")) {
+            stmt.setInt(1, order.getOrderId());
+            stmt.setInt(2, cart.id());
+            stmt.executeUpdate();
+         }
+      });
+   }
+
+   private SharedCart update(String code, Employee customer, CartChange change) throws Exception {
+      return transact(code, customer, (conn, cart) -> {
+         if (!"open".equals(cart.status())) {
+            throw new IllegalArgumentException("This group order has already been placed.");
+         }
+         change.apply(conn, cart);
+      });
+   }
+
+   // Serialize every edit with checkout. The cart row stays locked until the order and status commit.
+   private SharedCart transact(String code, Employee customer, CartChange change) throws Exception {
+      try (Connection conn = Database.open()) {
+         conn.setAutoCommit(false);
+         // Take the table lock needed for the checkout UPDATE before locking a row.
+         try (var lock = conn.createStatement()) {
+            lock.execute("LOCK TABLE shared_cart IN ROW EXCLUSIVE MODE");
+         }
+         try (var stmt = prepareByCode(conn, code, " FOR UPDATE");
+              var rows = stmt.executeQuery()) {
+            if (!rows.next()) {
+               return null;
+            }
+            change.apply(conn, snapshot(conn, rows, customer));
+         }
+         SharedCart result = byCode(conn, code, customer);
+         conn.commit();
+         return result;
       }
    }
 
-   /**
-    * Creates a new open shared cart with a join code no other cart is using.
-    */
-   public SharedCart create(String hostEmail, String hostName) {
-      Connection conn = null;
-      try {
-         conn = Database.open();
-         String code = unusedJoinCode(conn);
-
-         PreparedStatement stmt = conn.prepareStatement(
-            "INSERT INTO shared_cart (join_code, host_email, host_name, status) "
-            + "VALUES (?, ?, ?, ?) "
-            + "RETURNING id, join_code, host_email, host_name, status, created_at");
-         stmt.setString(1, code);
-         stmt.setString(2, hostEmail);
-         stmt.setString(3, hostName);
-         stmt.setString(4, STATUS_OPEN);
-         ResultSet rows = stmt.executeQuery();
-         rows.next();
-         SharedCart cart = readRow(rows);
-         rows.close();
-         stmt.close();
-         return cart;
-      } catch (Exception e) {
-         throw new RuntimeException("Could not create the shared cart: " + e.getMessage(), e);
-      } finally {
-         Database.close(conn);
+   private SharedCart byCode(Connection conn, String code, Employee customer) throws Exception {
+      try (var stmt = prepareByCode(conn, code, ""); var rows = stmt.executeQuery()) {
+         return rows.next() ? snapshot(conn, rows, customer) : null;
       }
    }
 
-   /**
-    * A random code like "K7QM4P". Static so it can be checked without a database.
-    */
+   private PreparedStatement prepareByCode(Connection conn, String code, String lock) throws Exception {
+      var stmt = conn.prepareStatement(CART_COLUMNS + " WHERE join_code = ? AND status IN ('open', 'placed')" + lock);
+      stmt.setString(1, code.trim().toUpperCase(Locale.ROOT));
+      return stmt;
+   }
+
+   private SharedCart snapshot(Connection conn, ResultSet cart, Employee customer) throws Exception {
+      int id = cart.getInt("id");
+      boolean host = customer.getEmail().equalsIgnoreCase(cart.getString("host_email"));
+      Integer orderId = cart.getObject("order_id", Integer.class);
+      List<SharedCart.Line> items = List.of();
+      double subtotal;
+      if (orderId == null) {
+         items = loadLines(conn, id, host, customer.getEmail());
+         subtotal = items.stream().mapToDouble(SharedCart.Line::total).sum();
+      } else {
+         try (var stmt = conn.prepareStatement("SELECT total FROM orders WHERE id = ?")) {
+            stmt.setInt(1, orderId);
+            try (var rows = stmt.executeQuery()) {
+               rows.next();
+               subtotal = rows.getDouble(1);
+            }
+         }
+      }
+      return new SharedCart(id, cart.getString("join_code"), cart.getString("host_name"),
+         cart.getString("status"), String.valueOf(cart.getTimestamp("created_at")), host,
+         orderId, items, Math.round(subtotal * 100.0) / 100.0);
+   }
+
+   private List<SharedCart.Line> loadLines(Connection conn, int cartId, boolean host, String email)
+      throws Exception {
+      // Keep old Sprint 2 lines visible. Legacy loose entrees and unavailable items can be removed.
+      String sql = """
+         SELECT -meal.id AS line_id, size.name, choices.names, 1 AS quantity,
+                size.base_price + choices.upcharges AS total, meal.added_by_email, meal.added_by_name,
+                size.is_available AND choices.available AS orderable
+         FROM shared_cart_meal meal JOIN menu_item size ON size.id = meal.size_id
+         CROSS JOIN LATERAL (
+            SELECT ARRAY_AGG(m.name ORDER BY choice.position) AS names,
+                   COALESCE(SUM(m.base_price) FILTER (WHERE choice.position > CARDINALITY(meal.side_ids)), 0)
+                     AS upcharges,
+                   COALESCE(BOOL_AND(COALESCE(m.is_available, FALSE)), TRUE) AS available
+            FROM UNNEST(meal.side_ids || meal.entree_ids) WITH ORDINALITY AS choice(id, position)
+            LEFT JOIN menu_item m ON m.id = choice.id
+         ) choices
+         WHERE meal.shared_cart_id = ?
+         UNION ALL
+         SELECT i.id, m.name, ARRAY[]::varchar[], i.quantity, m.base_price * i.quantity,
+                i.added_by_email, i.added_by_name, m.is_available AND m.category NOT IN ('Size', 'Entree')
+         FROM shared_cart_item i JOIN menu_item m ON m.id = i.menu_item_id
+         WHERE i.shared_cart_id = ?
+         ORDER BY line_id
+         """;
+      List<SharedCart.Line> items = new ArrayList<>();
+      try (var stmt = conn.prepareStatement(sql)) {
+         stmt.setInt(1, cartId);
+         stmt.setInt(2, cartId);
+         try (var rows = stmt.executeQuery()) {
+            while (rows.next()) {
+               Object[] names = (Object[]) rows.getArray("names").getArray();
+               List<String> choices = Arrays.stream(names)
+                  .map(name -> name == null ? "Unavailable choice" : name.toString()).toList();
+               items.add(new SharedCart.Line(rows.getInt("line_id"), rows.getString("name"),
+                  choices, rows.getInt("quantity"), rows.getDouble("total"), rows.getString("added_by_name"),
+                  host || email.equalsIgnoreCase(rows.getString("added_by_email")), rows.getBoolean("orderable")));
+            }
+         }
+      }
+      return items;
+   }
+
+   @FunctionalInterface
+   private interface CartChange {
+      void apply(Connection conn, SharedCart cart) throws Exception;
+   }
+
    public static String newJoinCode(Random random) {
       StringBuilder code = new StringBuilder();
       for (int i = 0; i < CODE_LENGTH; i++) {
          code.append(CODE_LETTERS.charAt(random.nextInt(CODE_LETTERS.length())));
       }
       return code.toString();
-   }
-
-   // Picks codes until one is free. With 31^6 (about 887 million) codes a repeat is very rare.
-   // join_code is also UNIQUE in the table, so two carts can never end up sharing one.
-   private String unusedJoinCode(Connection conn) throws Exception {
-      for (int i = 0; i < MAX_CODE_TRIES; i++) {
-         String code = newJoinCode(random);
-         if (!codeExists(conn, code)) {
-            return code;
-         }
-      }
-      throw new Exception("Could not find a free join code. Please try again.");
-   }
-
-   private boolean codeExists(Connection conn, String code) throws Exception {
-      PreparedStatement stmt =
-         conn.prepareStatement("SELECT 1 FROM shared_cart WHERE join_code = ?");
-      stmt.setString(1, code);
-      ResultSet rows = stmt.executeQuery();
-      boolean exists = rows.next();
-      rows.close();
-      stmt.close();
-      return exists;
-   }
-
-   private SharedCart readRow(ResultSet rows) throws Exception {
-      return new SharedCart(
-         rows.getInt("id"),
-         rows.getString("join_code"),
-         rows.getString("host_email"),
-         rows.getString("host_name"),
-         rows.getString("status"),
-         String.valueOf(rows.getTimestamp("created_at")));
    }
 }

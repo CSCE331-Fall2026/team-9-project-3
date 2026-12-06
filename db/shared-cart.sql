@@ -29,3 +29,18 @@ CREATE INDEX IF NOT EXISTS shared_cart_item_cart_idx ON shared_cart_item (shared
 -- again adds 1 to quantity instead of making a second row, even if two taps arrive together.
 CREATE UNIQUE INDEX IF NOT EXISTS shared_cart_item_one_per_person_idx
   ON shared_cart_item (shared_cart_id, menu_item_id, LOWER(added_by_email));
+
+-- Sprint 3. Apply this file again to upgrade an existing Sprint 2 database.
+ALTER TABLE shared_cart ADD COLUMN IF NOT EXISTS order_id INT UNIQUE REFERENCES orders (id);
+
+CREATE TABLE IF NOT EXISTS shared_cart_meal (
+  id SERIAL PRIMARY KEY,
+  shared_cart_id INT NOT NULL REFERENCES shared_cart (id),
+  size_id INT NOT NULL REFERENCES menu_item (id),
+  side_ids INT[] NOT NULL,
+  entree_ids INT[] NOT NULL,
+  added_by_email VARCHAR(100) NOT NULL,
+  added_by_name VARCHAR(100)
+);
+
+CREATE INDEX IF NOT EXISTS shared_cart_meal_cart_idx ON shared_cart_meal (shared_cart_id);

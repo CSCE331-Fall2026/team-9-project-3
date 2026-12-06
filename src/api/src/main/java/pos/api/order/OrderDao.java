@@ -49,53 +49,83 @@ public class OrderDao {
    }
 
    private SavedOrder createOrder(List<OrderLine> extras, List<MealSelection> meals, Employee customer) {
-      boolean noExtras = extras == null || extras.isEmpty();
-      boolean noMeals = meals == null || meals.isEmpty();
-      if (noExtras && noMeals) {
+      try (Connection conn = Database.open()) {
+         conn.setAutoCommit(false);
+         SavedOrder order = saveOrder(conn, extras, meals, customer);
+         conn.commit();
+         return order;
+      } catch (IllegalArgumentException e) {
+         throw e;
+      } catch (Exception e) {
+         throw new RuntimeException("Could not save the order: " + e.getMessage(), e);
+      }
+   }
+
+   /** Saves on the caller's transaction so shared checkout can commit the cart and order together. */
+   public SavedOrder saveOrder(Connection conn, List<OrderLine> extras,
+      List<MealSelection> meals, Employee customer) throws Exception {
+      List<PricedLine> priced = new ArrayList<>();
+      if (meals != null) {
+         for (MealSelection meal : meals) {
+            priced.addAll(priceMeal(conn, meal));
+         }
+      }
+      if (extras != null) {
+         for (OrderLine extra : extras) {
+            priced.add(priceExtra(conn, extra));
+         }
+      }
+      if (priced.isEmpty()) {
          throw new IllegalArgumentException("The order has no items.");
       }
 
-      Connection conn = null;
-      try {
-         conn = Database.open();
-         conn.setAutoCommit(false);
+      double subtotal = priced.stream().mapToDouble(line -> line.unitPrice * line.quantity).sum();
+      subtotal = Math.round(subtotal * 100.0) / 100.0;
+      Integer customerId = customer == null ? null : findOrCreateCustomer(conn, customer);
+      lockForIdAllocation(conn, "orders, order_item");
+      int orderId = nextId(conn, "orders");
+      insertOrder(conn, orderId, subtotal, customerId);
+      insertOrderItems(conn, orderId, priced);
+      return new SavedOrder(orderId, subtotal, priced.size());
+   }
 
-         List<PricedLine> priced = new ArrayList<PricedLine>();
-         if (meals != null) {
-            for (MealSelection meal : meals) {
-               priced.addAll(priceMeal(conn, meal));
+   public void validateMeal(Connection conn, MealSelection meal) throws Exception {
+      priceMeal(conn, meal);
+   }
+
+   public void validateExtra(Connection conn, int menuItemId) throws Exception {
+      priceExtra(conn, new OrderLine(menuItemId, 1));
+   }
+
+   public record GroupTicket(int orderId, String hostName, double subtotal, List<GroupLine> items) {}
+
+   public record GroupLine(String name, String category, int quantity, double total) {}
+
+   public List<GroupTicket> groupTickets() throws Exception {
+      String sql = """
+         SELECT o.id, c.host_name, o.total, m.name, m.category, i.quantity, i.unit_price
+         FROM shared_cart c JOIN orders o ON o.id = c.order_id
+         JOIN order_item i ON i.order_id = o.id
+         JOIN menu_item m ON m.id = i.menu_item_id
+         WHERE o.status = 'placed'
+         ORDER BY o.id DESC, i.id
+         """;
+      Map<Integer, GroupTicket> tickets = new java.util.LinkedHashMap<>();
+      try (var conn = Database.open(); var stmt = conn.prepareStatement(sql);
+           var rows = stmt.executeQuery()) {
+         while (rows.next()) {
+            int id = rows.getInt("id");
+            GroupTicket ticket = tickets.get(id);
+            if (ticket == null) {
+               ticket = new GroupTicket(id, rows.getString("host_name"), rows.getDouble("total"), new ArrayList<>());
+               tickets.put(id, ticket);
             }
+            int quantity = rows.getInt("quantity");
+            ticket.items().add(new GroupLine(rows.getString("name"), rows.getString("category"),
+               quantity, rows.getDouble("unit_price") * quantity));
          }
-         if (extras != null) {
-            for (OrderLine extra : extras) {
-               priced.add(priceExtra(conn, extra));
-            }
-         }
-
-         double subtotal = 0.0;
-         for (PricedLine line : priced) {
-            subtotal = subtotal + line.unitPrice * line.quantity;
-         }
-         subtotal = Math.round(subtotal * 100.0) / 100.0;
-
-         Integer customerId = customer == null ? null : findOrCreateCustomer(conn, customer);
-         lockForIdAllocation(conn, "orders, order_item");
-         int orderId = nextId(conn, "orders");
-         insertOrder(conn, orderId, subtotal, customerId);
-         insertOrderItems(conn, orderId, priced);
-
-         conn.commit();
-         return new SavedOrder(orderId, subtotal, priced.size());
-      } catch (IllegalArgumentException e) {
-         rollback(conn);
-         throw e;
-      } catch (Exception e) {
-         rollback(conn);
-         throw new RuntimeException("Could not save the order: " + e.getMessage(), e);
-      } finally {
-         restoreAutoCommit(conn);
-         Database.close(conn);
       }
+      return new ArrayList<>(tickets.values());
    }
 
    private List<PricedLine> priceMeal(Connection conn, MealSelection meal) throws Exception {
@@ -305,25 +335,4 @@ public class OrderDao {
       return id;
    }
 
-   private void rollback(Connection conn) {
-      if (conn == null) {
-         return;
-      }
-      try {
-         conn.rollback();
-      } catch (Exception e) {
-         System.out.println("Rollback failed: " + e.getMessage());
-      }
-   }
-
-   private void restoreAutoCommit(Connection conn) {
-      if (conn == null) {
-         return;
-      }
-      try {
-         conn.setAutoCommit(true);
-      } catch (Exception e) {
-         System.out.println("Could not reset auto-commit: " + e.getMessage());
-      }
-   }
 }

@@ -68,7 +68,7 @@ export default function ManagerSales() {
             {summary.recentOrders.length === 0 ? (
               <p role="status">No orders in the {windowLabel(summary.days).toLowerCase()}.</p>
             ) : (
-              <div className="inventory-table-scroll">
+              <div className="inventory-table-scroll" role="region" aria-label="Recent orders table" tabIndex={0}>
                 <table className="inventory-table">
                   <caption>
                     Latest {summary.recentOrders.length} orders in the {windowLabel(summary.days).toLowerCase()}

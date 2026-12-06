@@ -16,8 +16,8 @@
 }
 
 .category-tab.active {
-  background: #d62300;
-  border-color: #d62300;
+  background: #ae250b;
+  border-color: #ae250b;
   color: #fff;
 }
 
@@ -136,4 +136,9 @@
   margin: 0 0 1rem;
   color: #555;
   font-size: 0.95rem;
+}
+
+.menu-card--customer .menu-card__footer,
+.menu-card--cashier .menu-card__body {
+  flex-wrap: wrap;
 }

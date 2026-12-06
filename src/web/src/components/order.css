@@ -136,3 +136,14 @@
   background: #e4f5e8;
   color: #1f6b34;
 }
+
+@media (max-width: 420px) {
+  .order-panel__head,
+  .meal__parts li {
+    flex-wrap: wrap;
+  }
+
+  .order-line {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
