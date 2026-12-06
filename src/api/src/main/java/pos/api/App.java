@@ -18,6 +18,8 @@ import pos.api.auth.GoogleTokenVerifier;
 import pos.api.auth.SessionTokens;
 import pos.api.cart.SharedCart;
 import pos.api.cart.SharedCartDao;
+import pos.api.cart.SharedCartItem;
+import pos.api.cart.SharedCartMeal;
 import pos.api.db.Database;
 import pos.api.inventory.InventoryDao;
 import pos.api.menu.MenuDao;
@@ -74,6 +76,12 @@ public class App {
       app.get("/api/shared-carts/{code}", ctx -> viewSharedCart(ctx, authService, sharedCartDao));
       app.post("/api/shared-carts/{code}/items",
          ctx -> addSharedCartItem(ctx, authService, sharedCartDao));
+      app.delete("/api/shared-carts/{code}/items/{id}",
+         ctx -> removeSharedCartLine(ctx, authService, sharedCartDao, false));
+      app.post("/api/shared-carts/{code}/meals",
+         ctx -> addSharedCartMeal(ctx, authService, sharedCartDao));
+      app.delete("/api/shared-carts/{code}/meals/{id}",
+         ctx -> removeSharedCartLine(ctx, authService, sharedCartDao, true));
 
       app.exception(AuthException.class, (e, ctx) -> {
          Map<String, String> error = new HashMap<String, String>();
@@ -407,6 +415,8 @@ public class App {
             return;
          }
          sendSharedCart(ctx, sharedCartDao, cart);
+      } catch (IllegalArgumentException e) {
+         sendError(ctx, 400, e.getMessage());
       } catch (Exception e) {
          Map<String, String> error = new HashMap<String, String>();
          error.put("error", e.getMessage());
@@ -414,7 +424,87 @@ public class App {
       }
    }
 
-   // Sends the cart and its items, or a 404 when the code did not match an open cart.
+   /**
+    * Adds one meal to the cart. Works for the host and for people who joined.
+    * Body: {"sizeId": 2, "sideIds": [20], "entreeIds": [8, 17]}
+    * Reply: the cart, items, meals and subtotal, like joining. 404 for a wrong or closed code,
+    * 400 when the meal breaks the rules (for example a third entree on a Plate).
+    */
+   private static void addSharedCartMeal(Context ctx, AuthService authService,
+      SharedCartDao sharedCartDao) throws AuthException {
+      Employee customer = requireCustomer(ctx, authService);
+      if (customer == null) {
+         return;
+      }
+
+      try {
+         SharedCart cart = sharedCartDao.findOpenByCode(ctx.pathParam("code"));
+         if (cart == null) {
+            sendSharedCart(ctx, sharedCartDao, null);
+            return;
+         }
+
+         Map<?, ?> body = ctx.bodyAsClass(Map.class);
+         MealSelection meal = readMeal(body);
+         sharedCartDao.addMeal(cart.getId(), meal, customer.getEmail(), customer.getName());
+         sendSharedCart(ctx, sharedCartDao, cart);
+      } catch (IllegalArgumentException e) {
+         sendError(ctx, 400, e.getMessage());
+      } catch (Exception e) {
+         sendError(ctx, 500, "Could not add that meal. Please try again.");
+         System.err.println("Could not add a shared cart meal: " + e.getMessage());
+      }
+   }
+
+   /**
+    * Removes a meal (or an extra item line) the signed-in customer added to the cart.
+    * Reply: the cart, items, meals and subtotal. 404 for a wrong or closed code, or when that
+    * line is not in this cart or was added by someone else.
+    */
+   private static void removeSharedCartLine(Context ctx, AuthService authService,
+      SharedCartDao sharedCartDao, boolean meal) throws AuthException {
+      Employee customer = requireCustomer(ctx, authService);
+      if (customer == null) {
+         return;
+      }
+
+      try {
+         SharedCart cart = sharedCartDao.findOpenByCode(ctx.pathParam("code"));
+         if (cart == null) {
+            sendSharedCart(ctx, sharedCartDao, null);
+            return;
+         }
+
+         int lineId;
+         try {
+            lineId = Integer.parseInt(ctx.pathParam("id"));
+         } catch (NumberFormatException e) {
+            sendError(ctx, 400, "That is not a valid line id.");
+            return;
+         }
+
+         boolean removed = meal
+            ? sharedCartDao.removeMeal(cart.getId(), lineId, customer.getEmail())
+            : sharedCartDao.removeItem(cart.getId(), lineId, customer.getEmail());
+         if (!removed) {
+            sendError(ctx, 404, "That line is not in this cart, or someone else added it.");
+            return;
+         }
+         sendSharedCart(ctx, sharedCartDao, cart);
+      } catch (Exception e) {
+         sendError(ctx, 500, "Could not remove that line. Please try again.");
+         System.err.println("Could not remove a shared cart line: " + e.getMessage());
+      }
+   }
+
+   private static void sendError(Context ctx, int status, String message) {
+      Map<String, String> error = new HashMap<String, String>();
+      error.put("error", message);
+      ctx.status(status).json(error);
+   }
+
+   // Sends the cart, its extra items, its meals and the running subtotal before tax,
+   // or a 404 when the code did not match an open cart.
    private static void sendSharedCart(Context ctx, SharedCartDao sharedCartDao, SharedCart cart) {
       if (cart == null) {
          Map<String, String> error = new HashMap<String, String>();
@@ -424,7 +514,11 @@ public class App {
       }
       Map<String, Object> body = new HashMap<String, Object>();
       body.put("cart", cart);
-      body.put("items", sharedCartDao.loadItems(cart.getId()));
+      List<SharedCartItem> items = sharedCartDao.loadItems(cart.getId());
+      List<SharedCartMeal> meals = sharedCartDao.loadMeals(cart.getId());
+      body.put("items", items);
+      body.put("meals", meals);
+      body.put("subtotal", SharedCartDao.subtotal(items, meals));
       ctx.json(body);
    }
 
@@ -452,20 +546,25 @@ public class App {
       }
 
       for (Object rawMeal : (List<?>) rawMeals) {
-         if (!(rawMeal instanceof Map)) {
-            throw new IllegalArgumentException("Each meal needs a sizeId, sideIds, and entreeIds.");
-         }
-         Map<?, ?> meal = (Map<?, ?>) rawMeal;
-         Object sizeId = meal.get("sizeId");
-         if (!(sizeId instanceof Number)) {
-            throw new IllegalArgumentException("Each meal needs a sizeId.");
-         }
-         meals.add(new MealSelection(
-            ((Number) sizeId).intValue(),
-            readIdList(meal.get("sideIds"), "sideIds"),
-            readIdList(meal.get("entreeIds"), "entreeIds")));
+         meals.add(readMeal(rawMeal));
       }
       return meals;
+   }
+
+   // One meal: {"sizeId": 2, "sideIds": [20], "entreeIds": [8, 17]}.
+   private static MealSelection readMeal(Object rawMeal) {
+      if (!(rawMeal instanceof Map)) {
+         throw new IllegalArgumentException("Each meal needs a sizeId, sideIds, and entreeIds.");
+      }
+      Map<?, ?> meal = (Map<?, ?>) rawMeal;
+      Object sizeId = meal.get("sizeId");
+      if (!(sizeId instanceof Number)) {
+         throw new IllegalArgumentException("Each meal needs a sizeId.");
+      }
+      return new MealSelection(
+         ((Number) sizeId).intValue(),
+         readIdList(meal.get("sideIds"), "sideIds"),
+         readIdList(meal.get("entreeIds"), "entreeIds"));
    }
 
    private static List<Integer> readIdList(Object raw, String label) {
