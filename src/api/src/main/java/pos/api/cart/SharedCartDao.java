@@ -11,10 +11,11 @@ import java.util.Random;
 
 import pos.api.db.Database;
 import pos.api.order.MealSelection;
+import pos.api.order.OrderLine;
 
 /**
- * JDBC reads and writes for shared_cart. Creating a cart never touches the orders table,
- * so making a shared cart does not submit an order.
+ * JDBC reads and writes for shared_cart. Creating a cart does not submit an order.
+ * The host places one later, and that writes a single pickup order.
  */
 public class SharedCartDao {
    public static final String STATUS_OPEN = "open";
@@ -491,7 +492,8 @@ public class SharedCartDao {
          PreparedStatement stmt = conn.prepareStatement(
             "INSERT INTO shared_cart (join_code, host_email, host_name, status) "
             + "VALUES (?, ?, ?, ?) "
-            + "RETURNING id, join_code, host_email, host_name, status, created_at");
+            + "RETURNING id, join_code, host_email, host_name, status, created_at, order_id, "
+            + "NULL::float8 AS order_total");
          stmt.setString(1, code);
          stmt.setString(2, hostEmail);
          stmt.setString(3, hostName);
@@ -504,6 +506,120 @@ public class SharedCartDao {
          return cart;
       } catch (Exception e) {
          throw new RuntimeException("Could not create the shared cart: " + e.getMessage(), e);
+      } finally {
+         Database.close(conn);
+      }
+   }
+
+   /**
+    * Takes the open cart so a second tap cannot start another order.
+    * Returns false when it is no longer open.
+    */
+   public boolean beginCheckout(int cartId) {
+      return setStatus(cartId, STATUS_OPEN, "placing");
+   }
+
+   /** Attaches the pickup order and stops new items. Friends still load this cart. */
+   public void markPlaced(int cartId, int orderId) {
+      Connection conn = null;
+      try {
+         conn = Database.open();
+         PreparedStatement stmt = conn.prepareStatement(
+            "UPDATE shared_cart SET status = ?, order_id = ? WHERE id = ? AND status = ?");
+         stmt.setString(1, STATUS_PLACED);
+         stmt.setInt(2, orderId);
+         stmt.setInt(3, cartId);
+         stmt.setString(4, "placing");
+         stmt.executeUpdate();
+         stmt.close();
+      } catch (Exception e) {
+         throw new RuntimeException("Could not save the group order on the cart: " + e.getMessage(), e);
+      } finally {
+         Database.close(conn);
+      }
+   }
+
+   /** Puts the cart back to open when saving the order failed. */
+   public void reopenCheckout(int cartId) {
+      setStatus(cartId, "placing", STATUS_OPEN);
+   }
+
+   private boolean setStatus(int cartId, String from, String to) {
+      Connection conn = null;
+      try {
+         conn = Database.open();
+         PreparedStatement stmt = conn.prepareStatement(
+            "UPDATE shared_cart SET status = ? WHERE id = ? AND status = ?");
+         stmt.setString(1, to);
+         stmt.setInt(2, cartId);
+         stmt.setString(3, from);
+         int updated = stmt.executeUpdate();
+         stmt.close();
+         return updated > 0;
+      } catch (Exception e) {
+         throw new RuntimeException("Could not update the shared cart: " + e.getMessage(), e);
+      } finally {
+         Database.close(conn);
+      }
+   }
+
+   /** Meals in this cart, in the shape the personal pickup order already prices. */
+   public List<MealSelection> loadMealSelections(int cartId) {
+      List<MealSelection> meals = new ArrayList<MealSelection>();
+      Connection conn = null;
+      try {
+         conn = Database.open();
+         PreparedStatement mealsStmt = conn.prepareStatement(
+            "SELECT id, size_item_id FROM shared_cart_meal WHERE shared_cart_id = ? ORDER BY id");
+         mealsStmt.setInt(1, cartId);
+         ResultSet mealRows = mealsStmt.executeQuery();
+         while (mealRows.next()) {
+            int mealId = mealRows.getInt("id");
+            List<Integer> sides = new ArrayList<Integer>();
+            List<Integer> entrees = new ArrayList<Integer>();
+            PreparedStatement itemsStmt = conn.prepareStatement(
+               "SELECT menu_item_id, slot FROM shared_cart_meal_item WHERE meal_id = ? ORDER BY id");
+            itemsStmt.setInt(1, mealId);
+            ResultSet itemRows = itemsStmt.executeQuery();
+            while (itemRows.next()) {
+               if ("side".equals(itemRows.getString("slot"))) {
+                  sides.add(Integer.valueOf(itemRows.getInt("menu_item_id")));
+               } else {
+                  entrees.add(Integer.valueOf(itemRows.getInt("menu_item_id")));
+               }
+            }
+            itemRows.close();
+            itemsStmt.close();
+            meals.add(new MealSelection(mealRows.getInt("size_item_id"), sides, entrees));
+         }
+         mealRows.close();
+         mealsStmt.close();
+         return meals;
+      } catch (Exception e) {
+         throw new RuntimeException("Could not load shared cart meals: " + e.getMessage(), e);
+      } finally {
+         Database.close(conn);
+      }
+   }
+
+   /** Extra lines (apps, drinks, a side on its own) for the pickup order. */
+   public List<OrderLine> loadExtraLines(int cartId) {
+      List<OrderLine> lines = new ArrayList<OrderLine>();
+      Connection conn = null;
+      try {
+         conn = Database.open();
+         PreparedStatement stmt = conn.prepareStatement(
+            "SELECT menu_item_id, quantity FROM shared_cart_item WHERE shared_cart_id = ? ORDER BY id");
+         stmt.setInt(1, cartId);
+         ResultSet rows = stmt.executeQuery();
+         while (rows.next()) {
+            lines.add(new OrderLine(rows.getInt("menu_item_id"), rows.getInt("quantity")));
+         }
+         rows.close();
+         stmt.close();
+         return lines;
+      } catch (Exception e) {
+         throw new RuntimeException("Could not load shared cart items: " + e.getMessage(), e);
       } finally {
          Database.close(conn);
       }

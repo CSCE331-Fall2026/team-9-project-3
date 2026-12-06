@@ -8,6 +8,7 @@ All notable changes to the database schema and data set since Project 2 are docu
 - **Friends see a placed group order (#37):** `GET /api/shared-carts/{code}` keeps returning a cart after its status is `placed`, including `orderId` and `orderSubtotal`. The panel shows that order number and subtotal on the existing refresh and hides add and remove. Re-run `db/shared-cart.sql` so `order_id` exists.
 - **Shared cart meals (#35):** A shared cart can hold a Bowl, Plate, Bigger Plate, or Kids Meal with the same side and entree counts as My cart. Sides and regular entrees are included in the size price. Premium entrees add their upcharge. Extras use their menu price. Each line shows who added it, the cart shows a subtotal, and you can remove your own line. Re-run `db/shared-cart.sql` for `shared_cart_meal` and `shared_cart_meal_item`.
 - **Menu layout (#42):** My cart is above Shared cart. With a shared cart open, picture cards can add a side, appetizer, or drink to that cart.
+- **Host places one pickup order (#36):** `POST /api/shared-carts/{code}/checkout` writes one pickup order priced from `menu_item`, sets `shared_cart.order_id`, and marks the cart `placed` so the code stops taking items. Calling it again returns that same order. An empty cart is refused.
 
 ## Sprint 2
 

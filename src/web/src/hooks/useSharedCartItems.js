@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   addSharedCartItem,
   addSharedCartMeal,
+  checkoutSharedCart,
   fetchSharedCart,
   joinSharedCart,
   removeSharedCartItem,
@@ -45,6 +46,7 @@ export function useSharedCartItems(token, hostCode) {
   const [joining, setJoining] = useState(false)
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState(false)
+  const [placing, setPlacing] = useState(false)
   const [error, setError] = useState('')
 
   const code = joinedCode || hostCode || ''
@@ -156,6 +158,10 @@ export function useSharedCartItems(token, hostCode) {
     return change(setRemoving, () => removeSharedCartItem(code, itemId, token))
   }
 
+  function placeOrder() {
+    return change(setPlacing, () => checkoutSharedCart(code, token))
+  }
+
   // Stop working in a joined cart. This does not delete the cart for the others.
   function leave() {
     saveCode('')
@@ -175,12 +181,14 @@ export function useSharedCartItems(token, hostCode) {
     joining,
     adding,
     removing,
+    placing,
     error,
     join,
     addItem,
     addMeal,
     removeMeal,
     removeItem,
+    placeOrder,
     leave,
   }
 }

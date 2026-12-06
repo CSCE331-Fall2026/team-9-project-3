@@ -28,6 +28,7 @@ import pos.api.order.MealSelection;
 import pos.api.order.OrderDao;
 import pos.api.order.OrderLine;
 import pos.api.order.SalesSummaryDao;
+import pos.api.order.SavedOrder;
 
 /**
  * Thin HTTP layer over Project 2 JDBC for Sprint 1 demos.
@@ -82,6 +83,8 @@ public class App {
          ctx -> addSharedCartMeal(ctx, authService, sharedCartDao));
       app.delete("/api/shared-carts/{code}/meals/{id}",
          ctx -> removeSharedCartLine(ctx, authService, sharedCartDao, true));
+      app.post("/api/shared-carts/{code}/checkout",
+         ctx -> checkoutSharedCart(ctx, authService, sharedCartDao, orderDao));
 
       app.exception(AuthException.class, (e, ctx) -> {
          Map<String, String> error = new HashMap<String, String>();
@@ -494,6 +497,70 @@ public class App {
       } catch (Exception e) {
          sendError(ctx, 500, "Could not remove that line. Please try again.");
          System.err.println("Could not remove a shared cart line: " + e.getMessage());
+      }
+   }
+
+   /**
+    * The host places the open shared cart as one pickup order. Prices come from the menu
+    * table, not the browser. A second call returns the same order.
+    */
+   private static void checkoutSharedCart(Context ctx, AuthService authService,
+      SharedCartDao sharedCartDao, OrderDao orderDao) throws AuthException {
+      Employee customer = requireCustomer(ctx, authService);
+      if (customer == null) {
+         return;
+      }
+      if (customer.getGoogleSubject() == null) {
+         throw new AuthException("Sign out and sign in again with Google to place a pickup order.");
+      }
+
+      String code = ctx.pathParam("code");
+      try {
+         SharedCart cart = sharedCartDao.findVisibleByCode(code);
+         if (cart == null) {
+            sendSharedCart(ctx, sharedCartDao, null);
+            return;
+         }
+         if (!cart.getHostEmail().equalsIgnoreCase(customer.getEmail())) {
+            sendError(ctx, 403, "Only the host can place the group order.");
+            return;
+         }
+         if (SharedCartDao.STATUS_PLACED.equals(cart.getStatus())) {
+            sendSharedCart(ctx, sharedCartDao, cart);
+            return;
+         }
+
+         List<MealSelection> meals = sharedCartDao.loadMealSelections(cart.getId());
+         List<OrderLine> extras = sharedCartDao.loadExtraLines(cart.getId());
+         if (meals.isEmpty() && extras.isEmpty()) {
+            sendError(ctx, 400, "Add a meal or an item before placing the group order.");
+            return;
+         }
+         if (!sharedCartDao.beginCheckout(cart.getId())) {
+            SharedCart current = sharedCartDao.findVisibleByCode(code);
+            if (current != null && SharedCartDao.STATUS_PLACED.equals(current.getStatus())) {
+               sendSharedCart(ctx, sharedCartDao, current);
+               return;
+            }
+            sendError(ctx, 400, "This shared cart is not open.");
+            return;
+         }
+
+         try {
+            SavedOrder order = orderDao.createPickupOrder(extras, meals, customer);
+            sharedCartDao.markPlaced(cart.getId(), order.getOrderId());
+         } catch (IllegalArgumentException e) {
+            sharedCartDao.reopenCheckout(cart.getId());
+            sendError(ctx, 400, e.getMessage());
+            return;
+         } catch (RuntimeException e) {
+            sharedCartDao.reopenCheckout(cart.getId());
+            throw e;
+         }
+         sendSharedCart(ctx, sharedCartDao, sharedCartDao.findVisibleByCode(code));
+      } catch (Exception e) {
+         sendError(ctx, 500, "Could not place the group order. Please try again.");
+         System.err.println("Could not place the group order: " + e.getMessage());
       }
    }
 
