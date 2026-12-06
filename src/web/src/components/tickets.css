@@ -1,0 +1,113 @@
+.tickets-page {
+  max-width: 900px;
+}
+
+.tickets-list {
+  display: grid;
+  gap: 1rem;
+}
+
+.ticket {
+  padding: 1rem;
+  border: 1px solid #eadfd5;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.ticket--group {
+  border: 2px solid #d62300;
+}
+
+.ticket__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.ticket__head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.ticket__meta {
+  margin: 0.25rem 0 0.75rem;
+  color: #3a312b;
+}
+
+/* Fixed column widths so every ticket lines up the same way. */
+.ticket__lines {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: left;
+}
+
+.ticket__lines thead th:nth-child(2) {
+  width: 8rem;
+}
+
+.ticket__lines thead th:nth-child(3) {
+  width: 6rem;
+  text-align: right;
+}
+
+.ticket__lines th,
+.ticket__lines td {
+  padding: 0.5rem;
+  border-bottom: 1px solid #f0e6dd;
+  vertical-align: top;
+}
+
+.ticket__lines thead {
+  background: #f7efe8;
+}
+
+.ticket__lines td:last-child {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ticket__lines tfoot th,
+.ticket__lines tfoot td {
+  border-bottom: 0;
+  border-top: 2px solid rgba(0, 0, 0, 0.2);
+  font-weight: 700;
+}
+
+.ticket__detail {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: #3a312b;
+}
+
+/* Narrow screens: smaller side columns so the item names have room. */
+@media (max-width: 560px) {
+  .ticket {
+    padding: 0.75rem;
+  }
+
+  .ticket__lines th,
+  .ticket__lines td {
+    padding: 0.4rem 0.3rem;
+  }
+
+  .ticket__lines thead th:nth-child(2) {
+    width: 4.5rem;
+  }
+
+  .ticket__lines thead th:nth-child(3) {
+    width: 4.5rem;
+  }
+}
+
+/* Read by screen readers, hidden on screen. */
+.ticket__caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

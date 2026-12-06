@@ -54,6 +54,7 @@ export default function RoleHome({ role }) {
         {error ? <p className="error" role="alert">{error}</p> : null}
         <div className="actions">
           {role === 'cashier' ? <Link className="text-link" to="/cashier/menu">View menu</Link> : null}
+          {role === 'cashier' ? <Link className="text-link" to="/cashier/tickets">Pickup tickets</Link> : null}
           {role === 'manager' ? <Link className="text-link" to="/manager/inventory">View inventory</Link> : null}
           {role === 'manager' ? <Link className="text-link" to="/manager/sales">Sales summary</Link> : null}
           <Link className="text-link" to="/status">Deploy status</Link>

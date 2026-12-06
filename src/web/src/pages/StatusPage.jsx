@@ -50,20 +50,24 @@ export default function StatusPage() {
     }
   }, [apiBase])
 
+  // The free Render API sleeps when idle and can take up to a minute to wake up, so show
+  // "Checking" until the health check answers instead of "Not connected" right away.
+  const checking = health.status === 'loading'
   const apiOk = health.status === 'ok' && health.database === 'connected'
+  const homePath = user?.role === 'customer' ? '/menu' : user?.role === 'manager' ? '/manager' : '/cashier'
 
   return (
     <main className="page">
       <header className="header">
         <p className="brand">Team 9 · Panda Express POS</p>
-        <h1>Sprint 1 deploy check</h1>
+        <h1>System status</h1>
         <p className="lede">
           React on Vercel talking to the Java API on Render, backed by Neon Postgres.
         </p>
         <div className="actions">
           {user ? (
             <>
-              <Link className="text-link" to={user.role === 'manager' ? '/manager' : '/cashier'}>
+              <Link className="text-link" to={homePath}>
                 Open {user.role} home
               </Link>
               <button type="button" className="secondary" onClick={logout}>Sign out</button>
@@ -76,11 +80,18 @@ export default function StatusPage() {
 
       <section className="status" aria-live="polite">
         <h2>API status</h2>
-        <p>
-          <span className={apiOk ? 'pill ok' : 'pill bad'}>
-            {apiOk ? 'Connected' : 'Not connected'}
-          </span>
-        </p>
+        {checking ? (
+          <>
+            <p role="status"><span className="pill checking">Checking…</span></p>
+            <p className="meta">The API may be waking up. This can take up to a minute.</p>
+          </>
+        ) : (
+          <p>
+            <span className={apiOk ? 'pill ok' : 'pill bad'}>
+              {apiOk ? 'Connected' : 'Not connected'}
+            </span>
+          </p>
+        )}
         <p className="meta">Endpoint: <code>{apiBase}/api/health</code></p>
         {health.message ? <p className="error" role="alert">{health.message}</p> : null}
       </section>

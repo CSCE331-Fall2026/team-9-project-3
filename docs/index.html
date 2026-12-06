@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Team 9 Panda Express POS · Docs</title>
+  <style>
+    body {
+      margin: 0;
+      background: #faf6f2;
+      color: #1c1410;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.55;
+    }
+
+    main {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 2rem 1rem 4rem;
+    }
+
+    .brand {
+      margin: 0;
+      color: #7a2e12;
+      font-size: 0.95rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0.3rem 0 0.5rem;
+      font-size: clamp(1.7rem, 4vw, 2.3rem);
+    }
+
+    h2 {
+      margin: 2.2rem 0 0.6rem;
+      padding-bottom: 0.3rem;
+      border-bottom: 2px solid #eadfd5;
+      font-size: 1.3rem;
+    }
+
+    h3 {
+      margin: 1.2rem 0 0.4rem;
+      font-size: 1.05rem;
+    }
+
+    a {
+      color: #a3240c;
+    }
+
+    a:focus-visible {
+      outline: 3px solid #d62300;
+      outline-offset: 2px;
+    }
+
+    code {
+      padding: 0.05rem 0.3rem;
+      border-radius: 4px;
+      background: #f1e7de;
+      font-size: 0.9em;
+    }
+
+    pre {
+      overflow-x: auto;
+      padding: 0.8rem 1rem;
+      border-radius: 8px;
+      background: #2b211c;
+      color: #fbefe6;
+    }
+
+    pre code {
+      padding: 0;
+      background: none;
+      color: inherit;
+    }
+
+    nav ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem 1rem;
+      padding: 0;
+      list-style: none;
+    }
+
+    .table-scroll {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+    }
+
+    th,
+    td {
+      padding: 0.5rem 0.6rem;
+      border-bottom: 1px solid #eadfd5;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    thead {
+      background: #f7efe8;
+    }
+
+    .card {
+      padding: 0.6rem 1.1rem;
+      border: 1px solid #eadfd5;
+      border-radius: 12px;
+      background: #fff;
+    }
+
+    ol li,
+    ul li {
+      margin: 0.25rem 0;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="brand">Team 9 · CSCE 331 Project 3</p>
+    <h1>Panda Express POS: project docs</h1>
+    <p>
+      A web point of sale for Panda Express that cashiers, managers, and customers can all use.
+      Our new feature is the <strong>shared cart</strong>: friends join one cart with a short code,
+      each person adds their own food, and the host places it as one pickup order that the cashier
+      sees as one group ticket.
+    </p>
+
+    <nav aria-label="On this page">
+      <ul>
+        <li><a href="#links">Live links</a></li>
+        <li><a href="#demo">Demo path</a></li>
+        <li><a href="#roles">What each role can do</a></li>
+        <li><a href="#api">API</a></li>
+        <li><a href="#database">Database</a></li>
+        <li><a href="#local">Run it locally</a></li>
+        <li><a href="#team">Team</a></li>
+      </ul>
+    </nav>
+
+    <h2 id="links">Live links</h2>
+    <ul>
+      <li>App: <a href="https://team-9-project-3-src.vercel.app/">team-9-project-3-src.vercel.app</a> (React on Vercel)</li>
+      <li>API: <a href="https://team-9-project-3.onrender.com/api/health">team-9-project-3.onrender.com</a> (Java and Javalin on Render, database on Neon)</li>
+      <li>System status: <a href="https://team-9-project-3-src.vercel.app/status">/status</a></li>
+      <li>Code: <a href="https://github.com/CSCE331-Fall2026/team-9-project-3">GitHub repository</a></li>
+      <li>Board and burn-up: <a href="https://github.com/orgs/CSCE331-Fall2026/projects/28/views/1">GitHub Project 28</a></li>
+    </ul>
+    <p>
+      The API is on Render's free plan, so it goes to sleep when nobody uses it. The first request
+      after a quiet period can take up to a minute. Open <a href="https://team-9-project-3-src.vercel.app/status">/status</a>
+      first and wait for <strong>Connected</strong> before a demo.
+    </p>
+
+    <h2 id="demo">Sprint 3 demo path</h2>
+    <p>You need two customer Google accounts and one cashier account (an email listed in the <code>employee</code> table).</p>
+    <div class="card">
+      <ol>
+        <li>Open <a href="https://team-9-project-3-src.vercel.app/status">/status</a> and wait for <strong>Connected</strong>.</li>
+        <li><strong>Customer A (host):</strong> go to <code>/customer/login</code>, sign in, and select <strong>Create shared cart</strong>. Copy the 6 character code.</li>
+        <li><strong>Customer B (friend):</strong> in a second browser or a private window, sign in at <code>/customer/login</code>, type the code, and select <strong>Join cart</strong>.</li>
+        <li>Both customers add food to the shared cart: a meal (pick a size, then its side and entrees) or an extra such as a drink or an appetizer. Each line shows who added it, and both screens show the same subtotal.</li>
+        <li><strong>Customer A</strong> selects <strong>Place group pickup order</strong>. Both customers see "Group pickup order #… placed" with the subtotal.</li>
+        <li><strong>Cashier:</strong> sign in at <code>/login</code>, then on the cashier home select <strong>Pickup tickets</strong>. The group order is one ticket that lists each line, who added it, the price, and the same subtotal the customers saw.</li>
+      </ol>
+    </div>
+
+    <h2 id="roles">What each role can do</h2>
+    <h3>Customer (any Google account)</h3>
+    <ul>
+      <li>Browse the menu with pictures and build meals in <strong>My cart</strong>, then place a personal pickup order.</li>
+      <li>Create or join a <strong>Shared cart</strong>, add meals and extras, and remove your own lines.</li>
+      <li>The host places the shared cart as one pickup order. Friends see that it was placed.</li>
+    </ul>
+    <h3>Cashier (listed in the <code>employee</code> table)</h3>
+    <ul>
+      <li>Ring up in-store orders from the cashier menu.</li>
+      <li>Open <strong>Pickup tickets</strong> to see personal pickup orders and group orders. A group order is one ticket.</li>
+    </ul>
+    <h3>Manager (listed in the <code>employee</code> table)</h3>
+    <ul>
+      <li>View current inventory with reorder levels.</li>
+      <li>View the sales summary for the last 24 hours, 7 days, or 30 days.</li>
+    </ul>
+
+    <h2 id="api">API</h2>
+    <p>
+      Every route returns JSON. Signed-in routes need <code>Authorization: Bearer &lt;token&gt;</code>,
+      where the token comes from a Google sign-in route. Errors come back as
+      <code>{"error": "message"}</code> with 400, 401, 403, 404, or 500.
+    </p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th scope="col">Route</th><th scope="col">Who</th><th scope="col">What it does</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>GET /api/health</code></td><td>Anyone</td><td>API and database status.</td></tr>
+          <tr><td><code>GET /api/menu</code></td><td>Anyone</td><td>Available menu items with prices, nutrition, and picture paths.</td></tr>
+          <tr><td><code>POST /api/auth/google</code></td><td>Employee</td><td>Google sign-in for a cashier or manager. Returns a session token.</td></tr>
+          <tr><td><code>POST /api/auth/customer/google</code></td><td>Customer</td><td>Google sign-in for a customer. Returns a session token.</td></tr>
+          <tr><td><code>GET /api/auth/me</code></td><td>Signed in</td><td>The signed-in user and role.</td></tr>
+          <tr><td><code>GET /api/cashier/home</code></td><td>Cashier</td><td>Cashier home check.</td></tr>
+          <tr><td><code>POST /api/orders</code></td><td>Cashier</td><td>Saves an in-store order (<code>meals</code> and <code>items</code>). Prices come from the database.</td></tr>
+          <tr><td><code>GET /api/cashier/tickets</code></td><td>Cashier</td><td>The 20 newest pickup orders. A placed shared cart is one group ticket with each line, who added it, and its price.</td></tr>
+          <tr><td><code>GET /api/manager/home</code></td><td>Manager</td><td>Manager home check.</td></tr>
+          <tr><td><code>GET /api/manager/inventory</code></td><td>Manager</td><td>Inventory items with quantity on hand and reorder level.</td></tr>
+          <tr><td><code>GET /api/manager/sales-summary?days=1|7|30</code></td><td>Manager</td><td>Order count, sales total, average order, and the latest orders in that window.</td></tr>
+          <tr><td><code>POST /api/customer/orders</code></td><td>Customer</td><td>Places My cart as a personal pickup order.</td></tr>
+          <tr><td><code>POST /api/shared-carts</code></td><td>Customer</td><td>Creates a shared cart and returns its join code.</td></tr>
+          <tr><td><code>GET /api/shared-carts/mine</code></td><td>Customer</td><td>The open shared cart this customer hosts, or <code>null</code>.</td></tr>
+          <tr><td><code>POST /api/shared-carts/close-mine</code></td><td>Customer</td><td>The host closes their open shared cart.</td></tr>
+          <tr><td><code>POST /api/shared-carts/join</code></td><td>Customer</td><td>Joins a cart with <code>{"joinCode": "K7QM4P"}</code>. 404 for a wrong or closed code.</td></tr>
+          <tr><td><code>GET /api/shared-carts/{code}</code></td><td>Customer</td><td>The cart, its meals and extras, and the subtotal. After checkout it also has <code>orderId</code> and <code>orderSubtotal</code>.</td></tr>
+          <tr><td><code>POST /api/shared-carts/{code}/meals</code></td><td>Customer</td><td>Adds a meal (<code>sizeId</code>, <code>sideIds</code>, <code>entreeIds</code>).</td></tr>
+          <tr><td><code>DELETE /api/shared-carts/{code}/meals/{id}</code></td><td>Customer</td><td>Removes a meal you added.</td></tr>
+          <tr><td><code>POST /api/shared-carts/{code}/items</code></td><td>Customer</td><td>Adds a side, appetizer, or drink (<code>menuItemId</code>).</td></tr>
+          <tr><td><code>DELETE /api/shared-carts/{code}/items/{id}</code></td><td>Customer</td><td>Removes an extra you added.</td></tr>
+          <tr><td><code>POST /api/shared-carts/{code}/checkout</code></td><td>Host</td><td>Places the shared cart as one pickup order. Calling it again returns the same order.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="database">Database</h2>
+    <p>
+      PostgreSQL on Neon, using the same tables as Project 2 plus a few new ones. Load the scripts in
+      this order from the repo root:
+    </p>
+<pre><code>psql "$DATABASE_URL" -f db/schema.sql
+psql "$DATABASE_URL" -f db/seed-menu.sql
+psql "$DATABASE_URL" -f db/store.sql
+psql "$DATABASE_URL" -f db/seed-inventory.sql
+psql "$DATABASE_URL" -f db/menu-images.sql
+psql "$DATABASE_URL" -f db/migrations/001-customer-google-subject.sql
+psql "$DATABASE_URL" -f db/shared-cart.sql
+psql "$DATABASE_URL" -f db/employee.sql</code></pre>
+    <ul>
+      <li><code>shared_cart</code>: one row per shared cart, with its join code, host, status (<code>open</code>, <code>placed</code>, or <code>closed</code>), and the pickup order it became (<code>order_id</code>).</li>
+      <li><code>shared_cart_meal</code> and <code>shared_cart_meal_item</code>: meals in a shared cart and the sides and entrees inside them.</li>
+      <li><code>shared_cart_item</code>: extras in a shared cart (sides, appetizers, drinks), one line per person per item.</li>
+      <li><code>customer.google_subject</code>: links a pickup order to the customer's Google account.</li>
+      <li><code>employee</code>: which Google emails are cashiers or managers.</li>
+    </ul>
+    <p>Every schema and data change is listed in <a href="https://github.com/CSCE331-Fall2026/team-9-project-3/blob/main/CHANGELOG.md">CHANGELOG.md</a>.</p>
+
+    <h2 id="local">Run it locally</h2>
+    <h3>API</h3>
+<pre><code>cd src/api
+export DATABASE_URL='postgres://USER:PASS@HOST/DB?sslmode=require'
+export GOOGLE_CLIENT_ID='YOUR_CLIENT_ID.apps.googleusercontent.com'
+export SESSION_SECRET='long-random-string'
+./mvnw -DskipTests package
+java -jar target/team9-api.jar</code></pre>
+    <h3>Web</h3>
+<pre><code>cd src/web
+cp .env.example .env.local   # set VITE_API_URL and VITE_GOOGLE_CLIENT_ID
+npm install
+npm run dev</code></pre>
+    <p>
+      Google sign-in setup is in
+      <a href="https://github.com/CSCE331-Fall2026/team-9-project-3/blob/main/docs/google-oauth-setup.md">docs/google-oauth-setup.md</a>.
+    </p>
+
+    <h2 id="team">Team</h2>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th scope="col">Name</th><th scope="col">Role</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Jack Berry</td><td>Project manager and full stack</td></tr>
+          <tr><td>Nevin Kalloor</td><td>Front-end lead</td></tr>
+          <tr><td>Dishant Patel</td><td>Front-end lead</td></tr>
+          <tr><td>Ayaan Budhwani</td><td>Back-end lead</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</body>
+</html>
