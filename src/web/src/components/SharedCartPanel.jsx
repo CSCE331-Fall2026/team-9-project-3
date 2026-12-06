@@ -14,7 +14,7 @@ function money(amount) {
 
 // "Order with friends" box. The host creates a shared cart and gets a code to give out.
 // A friend types that code to join the same cart. Everyone in the cart can add menu items,
-// and all the items show here. None of this places an order.
+// and all the items show here. The host can place the whole cart as one pickup order.
 function SharedCartPanel({ sharedCart, shared, menuItems, userEmail }) {
   const { cart, loading, creating, closing, error, create, close } = sharedCart
   const [copied, setCopied] = useState(false)
@@ -197,6 +197,17 @@ function SharedCartPanel({ sharedCart, shared, menuItems, userEmail }) {
             <span>Subtotal (before tax)</span>
             <strong>{money(shared.subtotal)}</strong>
           </p>
+
+          {hosting && !placed ? (
+            <button
+              type="button"
+              onClick={() => shared.placeOrder()}
+              disabled={shared.placing || shared.adding || shared.removing
+                || (shared.meals.length === 0 && shared.items.length === 0)}
+            >
+              {shared.placing ? 'Placing…' : 'Place group pickup order'}
+            </button>
+          ) : null}
 
           {placed ? null : (
             <SharedMealBuilder shared={shared} menuItems={menuItems} />

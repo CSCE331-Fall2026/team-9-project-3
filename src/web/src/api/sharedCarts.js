@@ -59,3 +59,8 @@ export function removeSharedCartItem(joinCode, itemId, token) {
   return apiDelete(`/api/shared-carts/${encodeURIComponent(joinCode)}/items/${itemId}`, token)
 }
 
+// Host places the open cart as one pickup order. Same cart reply, now with orderId.
+export function checkoutSharedCart(joinCode, token) {
+  return apiPost(`/api/shared-carts/${encodeURIComponent(joinCode)}/checkout`, {}, token)
+}
+
