@@ -17,3 +17,4 @@
 | 2026-11-19 | Cursor | helped with menu image layout and compiling our meeting docs into proper sprint material layout. Also, helped with merge resolutions.|
 | 2026-11-20 | Cursor | Demo hardening: applied Neon `shared_cart_item` (`db/shared-cart.sql`) for the sign-in shared-cart error.|
 | 2026-11-29 | Cursor | drafted skeleton for user study 2|
+| 2026-12-06 | Claude | Sprint 3 #39 cashier group ticket: helped write `TicketDao`, the `/api/cashier/tickets` endpoint, and the Pickup tickets page (useTickets, TicketCard, CashierTickets). Tested locally against Postgres and in Chrome with a real group checkout before committing. |
