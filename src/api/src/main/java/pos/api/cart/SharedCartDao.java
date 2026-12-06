@@ -264,6 +264,97 @@ public class SharedCartDao {
    }
 
    /**
+    * Every meal in a cart, oldest first, with its sides and entrees and its price.
+    * The price is the size price plus any premium entree upcharge (MealRules.price).
+    */
+   public List<SharedCartMeal> loadMeals(int cartId) {
+      List<SharedCartMeal> meals = new ArrayList<SharedCartMeal>();
+      Connection conn = null;
+      try {
+         conn = Database.open();
+         PreparedStatement stmt = conn.prepareStatement(
+            "SELECT m.id, m.added_by_email, m.added_by_name, s.name AS size_name, "
+            + "s.base_price AS size_price FROM shared_cart_meal m "
+            + "JOIN menu_item s ON s.id = m.size_item_id "
+            + "WHERE m.shared_cart_id = ? ORDER BY m.id");
+         stmt.setInt(1, cartId);
+         ResultSet rows = stmt.executeQuery();
+         List<MealHead> heads = new ArrayList<MealHead>();
+         while (rows.next()) {
+            heads.add(new MealHead(rows.getInt("id"), rows.getString("size_name"),
+               rows.getDouble("size_price"), rows.getString("added_by_email"),
+               rows.getString("added_by_name")));
+         }
+         rows.close();
+         stmt.close();
+
+         for (MealHead head : heads) {
+            meals.add(loadMeal(conn, head));
+         }
+         return meals;
+      } catch (Exception e) {
+         throw new RuntimeException("Could not load the cart meals: " + e.getMessage(), e);
+      } finally {
+         Database.close(conn);
+      }
+   }
+
+   private static final class MealHead {
+      final int id;
+      final String sizeName;
+      final double sizePrice;
+      final String email;
+      final String name;
+
+      MealHead(int id, String sizeName, double sizePrice, String email, String name) {
+         this.id = id;
+         this.sizeName = sizeName;
+         this.sizePrice = sizePrice;
+         this.email = email;
+         this.name = name;
+      }
+   }
+
+   // One meal's sides and entrees, then its price.
+   private SharedCartMeal loadMeal(Connection conn, MealHead head) throws Exception {
+      PreparedStatement stmt = conn.prepareStatement(
+         "SELECT i.slot, x.name, x.base_price FROM shared_cart_meal_item i "
+         + "JOIN menu_item x ON x.id = i.menu_item_id WHERE i.meal_id = ? ORDER BY i.id");
+      stmt.setInt(1, head.id);
+      ResultSet rows = stmt.executeQuery();
+      List<String> sides = new ArrayList<String>();
+      List<String> entrees = new ArrayList<String>();
+      List<Double> entreePrices = new ArrayList<Double>();
+      while (rows.next()) {
+         if ("side".equals(rows.getString("slot"))) {
+            sides.add(rows.getString("name"));
+         } else {
+            entrees.add(rows.getString("name"));
+            entreePrices.add(Double.valueOf(rows.getDouble("base_price")));
+         }
+      }
+      rows.close();
+      stmt.close();
+      return new SharedCartMeal(head.id, head.sizeName, sides, entrees,
+         MealRules.price(head.sizePrice, entreePrices), head.email, head.name);
+   }
+
+   /**
+    * The running subtotal before tax: every meal's price plus quantity times price for each
+    * extra item. Rounded to cents so a long cart does not drift.
+    */
+   public static double subtotal(List<SharedCartItem> items, List<SharedCartMeal> meals) {
+      double total = 0;
+      for (SharedCartItem item : items) {
+         total += item.getPrice() * item.getQuantity();
+      }
+      for (SharedCartMeal meal : meals) {
+         total += meal.getPrice();
+      }
+      return Math.round(total * 100) / 100.0;
+   }
+
+   /**
     * Every line in a cart, oldest first, with the item's name and current price.
     */
    public List<SharedCartItem> loadItems(int cartId) {
