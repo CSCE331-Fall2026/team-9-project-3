@@ -13,6 +13,7 @@ function CustomerMenu() {
   const cart = useCart(user?.email, token)
   const sharedCart = useSharedCart(token)
   const shared = useSharedCartItems(token, sharedCart.cart?.joinCode)
+  const sharedOpen = shared.cart?.status === 'open' && Boolean(shared.code)
   const actions = {
     removeSide: cart.removeSide,
     removeEntree: cart.removeEntree,
@@ -39,8 +40,6 @@ function CustomerMenu() {
         </div>
       </header>
 
-      <SharedCartPanel sharedCart={sharedCart} shared={shared} menuItems={items} />
-
       <TicketPanel
         ticket={cart.ticket}
         actions={actions}
@@ -53,16 +52,26 @@ function CustomerMenu() {
         pickup
       />
 
+      <SharedCartPanel sharedCart={sharedCart} shared={shared} menuItems={items} userEmail={user?.email} />
+
       <section className="menu" aria-labelledby="browse-heading">
         <h2 id="browse-heading" className="menu-section__title">Browse</h2>
         <p className="menu-section__hint">
-          Pictures of each item. This is the menu — add food here to fill My cart above.
+          Pictures of each item. Add a size, side, and entrees to My cart. With a shared cart open,
+          sides, appetizers, and drinks can also go straight into that cart.
         </p>
         {loading ? <p role="status">Loading menu…</p> : null}
         {error ? <p className="error" role="alert">{error}</p> : null}
         {!loading && !error && items.length === 0 ? <p>No menu items available.</p> : null}
         {items.length > 0 ? (
-          <MenuGrid items={items} variant="customer" onAdd={cart.addItem} addDisabled={cart.saving} />
+          <MenuGrid
+            items={items}
+            variant="customer"
+            onAdd={cart.addItem}
+            addDisabled={cart.saving}
+            onAddShared={sharedOpen ? (item) => shared.addItem(item.id) : undefined}
+            sharedDisabled={shared.adding}
+          />
         ) : null}
       </section>
     </main>

@@ -78,3 +78,48 @@
   display: block;
   margin-bottom: 0.4rem;
 }
+
+.shared-cart__items li {
+  align-items: center;
+}
+
+.shared-cart__line {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.shared-cart__detail {
+  font-size: 0.92rem;
+}
+
+.shared-cart__money {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  white-space: nowrap;
+}
+
+.shared-cart__subtotal {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 0.75rem;
+  padding-top: 0.4rem;
+  border-top: 2px solid rgba(0, 0, 0, 0.2);
+}
+
+.shared-cart__meal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  border-radius: 8px;
+}
+
+.shared-cart__slot {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}

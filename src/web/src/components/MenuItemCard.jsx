@@ -5,7 +5,9 @@ import './menu.css'
 import './order.css'
 
 // One menu item. Customer cards lead with a picture; cashier stays compact.
-function MenuItemCard({ item, variant = 'customer', onAdd, addDisabled = false }) {
+const SHARED_ALONE = ['Side', 'Appetizer', 'Drink']
+
+function MenuItemCard({ item, variant = 'customer', onAdd, addDisabled = false, onAddShared, sharedDisabled = false }) {
   const detail = describeItem(item)
   const [src, setSrc] = useState(() => menuImageSrc(item))
   const showImage = variant === 'customer'
@@ -47,9 +49,20 @@ function MenuItemCard({ item, variant = 'customer', onAdd, addDisabled = false }
               className="add-button"
               onClick={() => onAdd(item)}
               disabled={addDisabled}
-              aria-label={`Add ${item.name} to cart`}
+              aria-label={`Add ${item.name} to My cart`}
             >
-              Add
+              {onAddShared ? 'Add to My cart' : 'Add'}
+            </button>
+          ) : null}
+          {onAddShared && SHARED_ALONE.includes(item.category) ? (
+            <button
+              type="button"
+              className="add-button secondary"
+              onClick={() => onAddShared(item)}
+              disabled={sharedDisabled}
+              aria-label={`Add ${item.name} to Shared cart`}
+            >
+              Add to Shared cart
             </button>
           ) : null}
         </div>

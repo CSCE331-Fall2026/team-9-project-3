@@ -5,7 +5,9 @@ All notable changes to the database schema and data set since Project 2 are docu
 ## Unreleased
 
 - **Sign-out leaves the shared cart open (#38):** Customer sign-out still clears the personal cart and this browser’s join code. It no longer calls `POST /api/shared-carts/close-mine`. The host closes the cart with **Close shared cart**. **Leave cart** only drops the code in that browser. A closed cart still cannot take new items.
-- **Friends see a placed group order (#37):** `GET /api/shared-carts/{code}` keeps returning a cart after its status is `placed`, including `orderId` and `orderSubtotal` from `shared_cart.order_id`. The panel shows that order number and subtotal on the existing refresh and hides the add control. Re-run `db/shared-cart.sql` so `order_id` exists. Placing the group order is a separate story.
+- **Friends see a placed group order (#37):** `GET /api/shared-carts/{code}` keeps returning a cart after its status is `placed`, including `orderId` and `orderSubtotal`. The panel shows that order number and subtotal on the existing refresh and hides add and remove. Re-run `db/shared-cart.sql` so `order_id` exists.
+- **Shared cart meals (#35):** A shared cart can hold a Bowl, Plate, Bigger Plate, or Kids Meal with the same side and entree counts as My cart. Sides and regular entrees are included in the size price. Premium entrees add their upcharge. Extras use their menu price. Each line shows who added it, the cart shows a subtotal, and you can remove your own line. Re-run `db/shared-cart.sql` for `shared_cart_meal` and `shared_cart_meal_item`.
+- **Menu layout (#42):** My cart is above Shared cart. With a shared cart open, picture cards can add a side, appetizer, or drink to that cart.
 
 ## Sprint 2
 

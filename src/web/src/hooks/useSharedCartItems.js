@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { addSharedCartItem, fetchSharedCart, joinSharedCart } from '../api/sharedCarts'
+import {
+  addSharedCartItem,
+  addSharedCartMeal,
+  fetchSharedCart,
+  joinSharedCart,
+  removeSharedCartItem,
+  removeSharedCartMeal,
+} from '../api/sharedCarts'
 import { clearJoinedSharedCartCode } from '../lib/sessionCleanup'
 
 const STORAGE_KEY = 'team9.pos.sharedCartCode'
@@ -33,8 +40,11 @@ export function useSharedCartItems(token, hostCode) {
   const [joinedCode, setJoinedCode] = useState(readSavedCode)
   const [cart, setCart] = useState(null)
   const [items, setItems] = useState([])
+  const [meals, setMeals] = useState([])
+  const [subtotal, setSubtotal] = useState(0)
   const [joining, setJoining] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [removing, setRemoving] = useState(false)
   const [error, setError] = useState('')
 
   const code = joinedCode || hostCode || ''
@@ -42,6 +52,15 @@ export function useSharedCartItems(token, hostCode) {
   const applyReply = useCallback((reply) => {
     setCart(reply.cart)
     setItems(reply.items || [])
+    setMeals(reply.meals || [])
+    setSubtotal(reply.subtotal || 0)
+  }, [])
+
+  const clearCart = useCallback(() => {
+    setCart(null)
+    setItems([])
+    setMeals([])
+    setSubtotal(0)
   }, [])
 
   // Load the cart now and every few seconds. Late answers from an old code are ignored.
@@ -67,8 +86,7 @@ export function useSharedCartItems(token, hostCode) {
           if (joinedCode && /did not match an open shared cart/i.test(message)) {
             saveCode('')
             setJoinedCode('')
-            setCart(null)
-            setItems([])
+            clearCart()
           }
         }
       }
@@ -80,7 +98,7 @@ export function useSharedCartItems(token, hostCode) {
       cancelled = true
       clearInterval(timer)
     }
-  }, [token, code, applyReply])
+  }, [token, code, applyReply, clearCart])
 
   async function join(enteredCode) {
     const trimmed = String(enteredCode || '').trim()
@@ -104,24 +122,45 @@ export function useSharedCartItems(token, hostCode) {
     }
   }
 
-  async function addItem(menuItemId) {
-    setAdding(true)
+  // Runs one change (add or remove) and shows the cart the server sends back.
+  // Returns true if it worked, so a form can reset itself.
+  async function change(setBusy, request) {
+    setBusy(true)
     setError('')
     try {
-      applyReply(await addSharedCartItem(code, menuItemId, token))
+      applyReply(await request())
+      return true
     } catch (err) {
       setError(String(err.message || err))
+      return false
     } finally {
-      setAdding(false)
+      setBusy(false)
     }
+  }
+
+  function addItem(menuItemId) {
+    return change(setAdding, () => addSharedCartItem(code, menuItemId, token))
+  }
+
+  // meal is { sizeId, sideIds, entreeIds }.
+  function addMeal(meal) {
+    return change(setAdding, () => addSharedCartMeal(code, meal, token))
+  }
+
+  // Only lines you added can be removed. The server says so if it is someone else's.
+  function removeMeal(mealId) {
+    return change(setRemoving, () => removeSharedCartMeal(code, mealId, token))
+  }
+
+  function removeItem(itemId) {
+    return change(setRemoving, () => removeSharedCartItem(code, itemId, token))
   }
 
   // Stop working in a joined cart. This does not delete the cart for the others.
   function leave() {
     saveCode('')
     setJoinedCode('')
-    setCart(null)
-    setItems([])
+    clearCart()
     setError('')
   }
 
@@ -130,12 +169,18 @@ export function useSharedCartItems(token, hostCode) {
     code,
     cart: code ? cart : null,
     items: code ? items : [],
+    meals: code ? meals : [],
+    subtotal: code ? subtotal : 0,
     joined: Boolean(joinedCode),
     joining,
     adding,
+    removing,
     error,
     join,
     addItem,
+    addMeal,
+    removeMeal,
+    removeItem,
     leave,
   }
 }

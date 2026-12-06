@@ -1,13 +1,21 @@
 import { useState } from 'react'
 import { getCategories, visibleItems } from '../lib/menu'
 import { formatMoney } from '../lib/order'
+import SharedMealBuilder from './SharedMealBuilder'
 import './order.css'
 import './sharedCart.css'
+
+// Same list the server allows for a single item.
+const SOLD_ALONE = ['Side', 'Appetizer', 'Drink']
+
+function money(amount) {
+  return `$${Number(amount).toFixed(2)}`
+}
 
 // "Order with friends" box. The host creates a shared cart and gets a code to give out.
 // A friend types that code to join the same cart. Everyone in the cart can add menu items,
 // and all the items show here. None of this places an order.
-function SharedCartPanel({ sharedCart, shared, menuItems }) {
+function SharedCartPanel({ sharedCart, shared, menuItems, userEmail }) {
   const { cart, loading, creating, closing, error, create, close } = sharedCart
   const [copied, setCopied] = useState(false)
   const [codeInput, setCodeInput] = useState('')
@@ -17,9 +25,10 @@ function SharedCartPanel({ sharedCart, shared, menuItems }) {
   const placed = shared.cart?.status === 'placed' && shared.cart?.orderId
   const message = error || shared.error
 
-  // Sizes (Bowl, Plate, ...) only mean something inside a meal, so they are not offered here.
+  // Only things that can be bought alone go in this list. Sizes and entrees need a meal,
+  // so they are added with the meal form above it.
   const addable = visibleItems(menuItems).filter(
-    (item) => item.available && item.category !== 'Size',
+    (item) => item.available && SOLD_ALONE.includes(item.category),
   )
   const addableCategories = getCategories(addable)
 
@@ -37,6 +46,11 @@ function SharedCartPanel({ sharedCart, shared, menuItems }) {
     if (await shared.join(codeInput)) {
       setCodeInput('')
     }
+  }
+
+  // You can only remove what you added yourself.
+  function isMine(line) {
+    return Boolean(userEmail) && (line.addedByEmail || '').toLowerCase() === userEmail.toLowerCase()
   }
 
   function submitAdd(event) {
@@ -122,24 +136,75 @@ function SharedCartPanel({ sharedCart, shared, menuItems }) {
       {shared.code ? (
         <div>
           <h3>Items in this cart</h3>
-          {shared.items.length === 0 ? (
+          {shared.meals.length === 0 && shared.items.length === 0 ? (
             <p className="shared-cart__note">Nothing added yet.</p>
           ) : (
             <ul className="shared-cart__items" aria-live="polite">
+              {shared.meals.map((meal) => (
+                <li key={`meal-${meal.id}`}>
+                  <div className="shared-cart__line">
+                    <strong>{meal.sizeName}</strong>
+                    <span className="shared-cart__detail">
+                      {[...meal.sideNames, ...meal.entreeNames].join(', ')}
+                    </span>
+                    <span className="shared-cart__by">
+                      added by {meal.addedByName || meal.addedByEmail}
+                    </span>
+                  </div>
+                  <div className="shared-cart__money">
+                    <span>{money(meal.price)}</span>
+                    {placed || !isMine(meal) ? null : (
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() => shared.removeMeal(meal.id)}
+                        disabled={shared.removing}
+                        aria-label={`Remove ${meal.sizeName} meal`}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </li>
+              ))}
               {shared.items.map((item) => (
-                <li key={item.id}>
-                  <span>{item.name} × {item.quantity}</span>
-                  <span className="shared-cart__by">
-                    added by {item.addedByName || item.addedByEmail}
-                  </span>
+                <li key={`item-${item.id}`}>
+                  <div className="shared-cart__line">
+                    <strong>{item.name} × {item.quantity}</strong>
+                    <span className="shared-cart__by">
+                      added by {item.addedByName || item.addedByEmail}
+                    </span>
+                  </div>
+                  <div className="shared-cart__money">
+                    <span>{money(item.price * item.quantity)}</span>
+                    {placed || !isMine(item) ? null : (
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() => shared.removeItem(item.id)}
+                        disabled={shared.removing}
+                        aria-label={`Remove ${item.name}`}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>
           )}
+          <p className="shared-cart__subtotal">
+            <span>Subtotal (before tax)</span>
+            <strong>{money(shared.subtotal)}</strong>
+          </p>
+
+          {placed ? null : (
+            <SharedMealBuilder shared={shared} menuItems={menuItems} />
+          )}
 
           {placed ? null : (
           <form className="shared-cart__add" onSubmit={submitAdd}>
-            <label htmlFor="shared-item">Add an item to this cart</label>
+            <label htmlFor="shared-item">Add a side, appetizer or drink on its own</label>
             <div className="shared-cart__actions">
               <select
                 id="shared-item"

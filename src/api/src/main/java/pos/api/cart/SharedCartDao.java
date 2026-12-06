@@ -5,10 +5,12 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
 import pos.api.db.Database;
+import pos.api.order.MealSelection;
 
 /**
  * JDBC reads and writes for shared_cart. Creating a cart never touches the orders table,
@@ -23,6 +25,9 @@ public class SharedCartDao {
    private static final String CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
    private static final int CODE_LENGTH = 6;
    private static final int MAX_CODE_TRIES = 10;
+
+   // The kinds of item that can go in a shared cart without a meal.
+   private static final List<String> SOLD_ALONE = Arrays.asList("Side", "Appetizer", "Drink");
 
    private static final String SELECT_COLUMNS =
       "SELECT sc.id, sc.join_code, sc.host_email, sc.host_name, sc.status, sc.created_at, "
@@ -149,23 +154,34 @@ public class SharedCartDao {
    /**
     * Adds a menu item to a cart. Adding the same item again by the same person bumps the
     * quantity instead of making a second line. Returns false if the item is not on the menu
-    * or is not available.
+    * or is not available. Throws IllegalArgumentException (with a message for the customer) for
+    * a size, an entree, or anything else that cannot be added on its own.
     */
    public boolean addItem(int cartId, int menuItemId, String email, String name) {
       Connection conn = null;
       try {
          conn = Database.open();
 
-         // 1. Only items that are on the menu and available can be added.
+         // 1. Only items that are on the menu and available can be added, and only the kinds that
+         // are sold on their own. Sizes and entrees belong in a meal (addMeal). The placeholder
+         // row in category "Category" is not a real item.
          PreparedStatement check = conn.prepareStatement(
-            "SELECT 1 FROM menu_item WHERE id = ? AND is_available = TRUE");
+            "SELECT name, category FROM menu_item WHERE id = ? AND is_available = TRUE");
          check.setInt(1, menuItemId);
          ResultSet found = check.executeQuery();
-         boolean available = found.next();
+         MenuRow item = found.next()
+            ? new MenuRow(found.getString("name"), found.getString("category")) : null;
          found.close();
          check.close();
-         if (!available) {
+         if (item == null) {
             return false;
+         }
+         if ("Size".equals(item.category) || "Entree".equals(item.category)) {
+            throw new IllegalArgumentException(
+               item.name + " has to be part of a meal. Choose a size first.");
+         }
+         if (!SOLD_ALONE.contains(item.category)) {
+            throw new IllegalArgumentException(item.name + " cannot be added on its own.");
          }
 
          // 2. Add a new line, or add 1 to the quantity if this person already added this item.
@@ -183,11 +199,249 @@ public class SharedCartDao {
          insert.executeUpdate();
          insert.close();
          return true;
+      } catch (IllegalArgumentException e) {
+         throw e;
       } catch (Exception e) {
          throw new RuntimeException("Could not add that item: " + e.getMessage(), e);
       } finally {
          Database.close(conn);
       }
+   }
+
+   /**
+    * Adds one meal (a size plus its side and entrees) to a cart and returns the new meal id.
+    * The meal is checked against MealRules and every item must be on the menu and available.
+    * The meal and its items are saved together, so a refused meal leaves nothing behind.
+    * Throws IllegalArgumentException with a message for the customer if the meal is not allowed.
+    */
+   public int addMeal(int cartId, MealSelection meal, String email, String name) {
+      Connection conn = null;
+      try {
+         conn = Database.open();
+         conn.setAutoCommit(false);
+         try {
+            int mealId = saveMeal(conn, cartId, meal, email, name);
+            conn.commit();
+            return mealId;
+         } catch (Exception e) {
+            conn.rollback();
+            throw e;
+         }
+      } catch (IllegalArgumentException e) {
+         throw e;
+      } catch (Exception e) {
+         throw new RuntimeException("Could not add that meal: " + e.getMessage(), e);
+      } finally {
+         Database.close(conn);
+      }
+   }
+
+   private int saveMeal(Connection conn, int cartId, MealSelection meal, String email, String name)
+      throws Exception {
+      MenuRow size = findAvailable(conn, meal.getSizeId());
+      MealRules.check(size.name, size.category,
+         meal.getSideIds().size(), meal.getEntreeIds().size());
+
+      for (Integer sideId : meal.getSideIds()) {
+         MenuRow side = findAvailable(conn, sideId.intValue());
+         if (!"Side".equals(side.category)) {
+            throw new IllegalArgumentException(side.name + " is not a side.");
+         }
+      }
+      for (Integer entreeId : meal.getEntreeIds()) {
+         MenuRow entree = findAvailable(conn, entreeId.intValue());
+         if (!"Entree".equals(entree.category)) {
+            throw new IllegalArgumentException(entree.name + " is not an entree.");
+         }
+      }
+
+      PreparedStatement insertMeal = conn.prepareStatement(
+         "INSERT INTO shared_cart_meal (shared_cart_id, size_item_id, added_by_email, "
+         + "added_by_name) VALUES (?, ?, ?, ?) RETURNING id");
+      insertMeal.setInt(1, cartId);
+      insertMeal.setInt(2, meal.getSizeId());
+      insertMeal.setString(3, email);
+      insertMeal.setString(4, name);
+      ResultSet created = insertMeal.executeQuery();
+      created.next();
+      int mealId = created.getInt(1);
+      created.close();
+      insertMeal.close();
+
+      PreparedStatement insertItem = conn.prepareStatement(
+         "INSERT INTO shared_cart_meal_item (meal_id, menu_item_id, slot) VALUES (?, ?, ?)");
+      for (Integer sideId : meal.getSideIds()) {
+         addMealItem(insertItem, mealId, sideId.intValue(), "side");
+      }
+      for (Integer entreeId : meal.getEntreeIds()) {
+         addMealItem(insertItem, mealId, entreeId.intValue(), "entree");
+      }
+      insertItem.close();
+      return mealId;
+   }
+
+   private void addMealItem(PreparedStatement insertItem, int mealId, int menuItemId, String slot)
+      throws Exception {
+      insertItem.setInt(1, mealId);
+      insertItem.setInt(2, menuItemId);
+      insertItem.setString(3, slot);
+      insertItem.executeUpdate();
+   }
+
+   // An item that is on the menu and available, or an IllegalArgumentException.
+   private MenuRow findAvailable(Connection conn, int menuItemId) throws Exception {
+      PreparedStatement stmt = conn.prepareStatement(
+         "SELECT name, category FROM menu_item WHERE id = ? AND is_available = TRUE");
+      stmt.setInt(1, menuItemId);
+      ResultSet rows = stmt.executeQuery();
+      if (!rows.next()) {
+         rows.close();
+         stmt.close();
+         throw new IllegalArgumentException(
+            "Menu item " + menuItemId + " does not exist or is not available.");
+      }
+      MenuRow found = new MenuRow(rows.getString("name"), rows.getString("category"));
+      rows.close();
+      stmt.close();
+      return found;
+   }
+
+   private static final class MenuRow {
+      final String name;
+      final String category;
+
+      MenuRow(String name, String category) {
+         this.name = name;
+         this.category = category;
+      }
+   }
+
+   /**
+    * Removes a meal from a cart, but only if this person added it. Its sides and entrees go
+    * with it. Returns false if there is no such meal in this cart or it is someone else's.
+    */
+   public boolean removeMeal(int cartId, int mealId, String email) {
+      return deleteOwnLine("shared_cart_meal", cartId, mealId, email);
+   }
+
+   /**
+    * Removes a whole extra line (an app, a drink, a side on its own) from a cart, but only if
+    * this person added it. Returns false if there is no such line or it is someone else's.
+    */
+   public boolean removeItem(int cartId, int itemId, String email) {
+      return deleteOwnLine("shared_cart_item", cartId, itemId, email);
+   }
+
+   // table is one of the two fixed names above, never user input.
+   private boolean deleteOwnLine(String table, int cartId, int lineId, String email) {
+      Connection conn = null;
+      try {
+         conn = Database.open();
+         PreparedStatement stmt = conn.prepareStatement(
+            "DELETE FROM " + table + " WHERE id = ? AND shared_cart_id = ? "
+            + "AND LOWER(added_by_email) = LOWER(?)");
+         stmt.setInt(1, lineId);
+         stmt.setInt(2, cartId);
+         stmt.setString(3, email);
+         int removed = stmt.executeUpdate();
+         stmt.close();
+         return removed > 0;
+      } catch (Exception e) {
+         throw new RuntimeException("Could not remove that line: " + e.getMessage(), e);
+      } finally {
+         Database.close(conn);
+      }
+   }
+
+   /**
+    * Every meal in a cart, oldest first, with its sides and entrees and its price.
+    * The price is the size price plus any premium entree upcharge (MealRules.price).
+    */
+   public List<SharedCartMeal> loadMeals(int cartId) {
+      List<SharedCartMeal> meals = new ArrayList<SharedCartMeal>();
+      Connection conn = null;
+      try {
+         conn = Database.open();
+         PreparedStatement stmt = conn.prepareStatement(
+            "SELECT m.id, m.added_by_email, m.added_by_name, s.name AS size_name, "
+            + "s.base_price AS size_price FROM shared_cart_meal m "
+            + "JOIN menu_item s ON s.id = m.size_item_id "
+            + "WHERE m.shared_cart_id = ? ORDER BY m.id");
+         stmt.setInt(1, cartId);
+         ResultSet rows = stmt.executeQuery();
+         List<MealHead> heads = new ArrayList<MealHead>();
+         while (rows.next()) {
+            heads.add(new MealHead(rows.getInt("id"), rows.getString("size_name"),
+               rows.getDouble("size_price"), rows.getString("added_by_email"),
+               rows.getString("added_by_name")));
+         }
+         rows.close();
+         stmt.close();
+
+         for (MealHead head : heads) {
+            meals.add(loadMeal(conn, head));
+         }
+         return meals;
+      } catch (Exception e) {
+         throw new RuntimeException("Could not load the cart meals: " + e.getMessage(), e);
+      } finally {
+         Database.close(conn);
+      }
+   }
+
+   private static final class MealHead {
+      final int id;
+      final String sizeName;
+      final double sizePrice;
+      final String email;
+      final String name;
+
+      MealHead(int id, String sizeName, double sizePrice, String email, String name) {
+         this.id = id;
+         this.sizeName = sizeName;
+         this.sizePrice = sizePrice;
+         this.email = email;
+         this.name = name;
+      }
+   }
+
+   // One meal's sides and entrees, then its price.
+   private SharedCartMeal loadMeal(Connection conn, MealHead head) throws Exception {
+      PreparedStatement stmt = conn.prepareStatement(
+         "SELECT i.slot, x.name, x.base_price FROM shared_cart_meal_item i "
+         + "JOIN menu_item x ON x.id = i.menu_item_id WHERE i.meal_id = ? ORDER BY i.id");
+      stmt.setInt(1, head.id);
+      ResultSet rows = stmt.executeQuery();
+      List<String> sides = new ArrayList<String>();
+      List<String> entrees = new ArrayList<String>();
+      List<Double> entreePrices = new ArrayList<Double>();
+      while (rows.next()) {
+         if ("side".equals(rows.getString("slot"))) {
+            sides.add(rows.getString("name"));
+         } else {
+            entrees.add(rows.getString("name"));
+            entreePrices.add(Double.valueOf(rows.getDouble("base_price")));
+         }
+      }
+      rows.close();
+      stmt.close();
+      return new SharedCartMeal(head.id, head.sizeName, sides, entrees,
+         MealRules.price(head.sizePrice, entreePrices), head.email, head.name);
+   }
+
+   /**
+    * The running subtotal before tax: every meal's price plus quantity times price for each
+    * extra item. Rounded to cents so a long cart does not drift.
+    */
+   public static double subtotal(List<SharedCartItem> items, List<SharedCartMeal> meals) {
+      double total = 0;
+      for (SharedCartItem item : items) {
+         total += item.getPrice() * item.getQuantity();
+      }
+      for (SharedCartMeal meal : meals) {
+         total += meal.getPrice();
+      }
+      return Math.round(total * 100) / 100.0;
    }
 
    /**
