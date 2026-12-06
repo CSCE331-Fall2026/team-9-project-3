@@ -17,8 +17,11 @@ public class MenuDao {
       "SELECT id, name, category, base_price, is_available, "
       + "calorie, protein, fat, carbohydrates, allergens, image_url FROM menu_item";
 
+   // Row 6 "Appetizer" in category "Category" is a Project 2 placeholder, not food anyone
+   // can order, so the menu leaves that category out. Old orders that point at it still work.
    public List<MenuItem> loadAvailable() {
-      return queryList(SELECT_COLUMNS + " WHERE is_available = TRUE ORDER BY category, name");
+      return queryList(SELECT_COLUMNS
+         + " WHERE is_available = TRUE AND category <> 'Category' ORDER BY category, name");
    }
 
    private List<MenuItem> queryList(String sql) {
