@@ -264,6 +264,43 @@ public class SharedCartDao {
    }
 
    /**
+    * Removes a meal from a cart, but only if this person added it. Its sides and entrees go
+    * with it. Returns false if there is no such meal in this cart or it is someone else's.
+    */
+   public boolean removeMeal(int cartId, int mealId, String email) {
+      return deleteOwnLine("shared_cart_meal", cartId, mealId, email);
+   }
+
+   /**
+    * Removes a whole extra line (an app, a drink, a side on its own) from a cart, but only if
+    * this person added it. Returns false if there is no such line or it is someone else's.
+    */
+   public boolean removeItem(int cartId, int itemId, String email) {
+      return deleteOwnLine("shared_cart_item", cartId, itemId, email);
+   }
+
+   // table is one of the two fixed names above, never user input.
+   private boolean deleteOwnLine(String table, int cartId, int lineId, String email) {
+      Connection conn = null;
+      try {
+         conn = Database.open();
+         PreparedStatement stmt = conn.prepareStatement(
+            "DELETE FROM " + table + " WHERE id = ? AND shared_cart_id = ? "
+            + "AND LOWER(added_by_email) = LOWER(?)");
+         stmt.setInt(1, lineId);
+         stmt.setInt(2, cartId);
+         stmt.setString(3, email);
+         int removed = stmt.executeUpdate();
+         stmt.close();
+         return removed > 0;
+      } catch (Exception e) {
+         throw new RuntimeException("Could not remove that line: " + e.getMessage(), e);
+      } finally {
+         Database.close(conn);
+      }
+   }
+
+   /**
     * Every meal in a cart, oldest first, with its sides and entrees and its price.
     * The price is the size price plus any premium entree upcharge (MealRules.price).
     */
