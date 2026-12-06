@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { usePageTitle } from '../lib/usePageTitle'
 
 export default function RoleHome({ role }) {
   const { apiBase, token, user, logout } = useAuth()
+  usePageTitle(role === 'manager' ? 'Manager · Panda Express' : 'Cashier · Panda Express')
   const [message, setMessage] = useState('Loading…')
   const [error, setError] = useState('')
 
@@ -48,8 +50,8 @@ export default function RoleHome({ role }) {
       </header>
 
       <section className="status">
-        {message ? <p>{message}</p> : null}
-        {error ? <p className="error">{error}</p> : null}
+        {message ? <p role="status">{message}</p> : null}
+        {error ? <p className="error" role="alert">{error}</p> : null}
         <div className="actions">
           {role === 'cashier' ? <Link className="text-link" to="/cashier/menu">View menu</Link> : null}
           {role === 'manager' ? <Link className="text-link" to="/manager/inventory">View inventory</Link> : null}

@@ -6,9 +6,11 @@ import { useCart } from '../hooks/useCart'
 import { useMenu } from '../hooks/useMenu'
 import { useSharedCart } from '../hooks/useSharedCart'
 import { useSharedCartItems } from '../hooks/useSharedCartItems'
+import { usePageTitle } from '../lib/usePageTitle'
 
 function CustomerMenu() {
   const { user, token, logout } = useAuth()
+  usePageTitle('Menu · Panda Express')
   const { items, loading, error } = useMenu()
   const cart = useCart(user?.email, token)
   const sharedCart = useSharedCart(token)

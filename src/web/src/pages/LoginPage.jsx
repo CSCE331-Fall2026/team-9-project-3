@@ -1,6 +1,7 @@
 import { GoogleLogin } from '@react-oauth/google'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { usePageTitle } from '../lib/usePageTitle'
 
 function homeForRole(role) {
   return role === 'customer' ? '/menu' : role === 'manager' ? '/manager' : '/cashier'
@@ -11,6 +12,7 @@ export default function LoginPage({ customer = false }) {
   const navigate = useNavigate()
   const location = useLocation()
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
+  usePageTitle(customer ? 'Customer sign-in · Panda Express' : 'Employee sign-in · Panda Express')
 
   if (!loading && user) {
     return <Navigate to={homeForRole(user.role)} replace />
@@ -43,7 +45,7 @@ export default function LoginPage({ customer = false }) {
 
       <section className="login-card" aria-live="polite">
         {!clientId ? (
-          <p className="error">
+          <p className="error" role="alert">
             Missing <code>VITE_GOOGLE_CLIENT_ID</code>. Add it to your local env and Vercel.
           </p>
         ) : (
@@ -53,7 +55,7 @@ export default function LoginPage({ customer = false }) {
             useOneTap={false}
           />
         )}
-        {error ? <p className="error">{error}</p> : null}
+        {error ? <p className="error" role="alert">{error}</p> : null}
       </section>
     </main>
   )

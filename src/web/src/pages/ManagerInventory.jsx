@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { usePageTitle } from '../lib/usePageTitle'
 
 export default function ManagerInventory() {
   const { apiBase, token, logout } = useAuth()
+  usePageTitle('Inventory · Panda Express')
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
