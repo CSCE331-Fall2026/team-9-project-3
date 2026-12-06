@@ -29,6 +29,7 @@ import pos.api.order.OrderDao;
 import pos.api.order.OrderLine;
 import pos.api.order.SalesSummaryDao;
 import pos.api.order.SavedOrder;
+import pos.api.order.TicketDao;
 
 /**
  * Thin HTTP layer over Project 2 JDBC for Sprint 1 demos.
@@ -41,6 +42,7 @@ public class App {
       InventoryDao inventoryDao = new InventoryDao();
       SalesSummaryDao salesSummaryDao = new SalesSummaryDao();
       SharedCartDao sharedCartDao = new SharedCartDao();
+      TicketDao ticketDao = new TicketDao(sharedCartDao);
       AuthService authService = buildAuthService();
 
       Javalin app = Javalin.create(config -> {
@@ -65,6 +67,8 @@ public class App {
       app.get("/api/manager/inventory", ctx -> inventory(ctx, authService, inventoryDao));
       app.get("/api/manager/sales-summary",
          ctx -> salesSummary(ctx, authService, salesSummaryDao));
+
+      app.get("/api/cashier/tickets", ctx -> tickets(ctx, authService, ticketDao));
 
       app.post("/api/orders", ctx -> createOrder(ctx, authService, orderDao, false));
       app.post("/api/customer/orders", ctx -> createOrder(ctx, authService, orderDao, true));
@@ -185,6 +189,30 @@ public class App {
     *         "recentOrders": [{"id": 14, "orderType": "in-store", "status": "open",
     *         "total": 10.5, "minutesAgo": 5}, ...]}
     */
+   /**
+    * The latest pickup tickets for the cashier. A placed shared cart is one group ticket.
+    * Reply: [{"orderId": 12, "group": true, "customerName": "Amy", "joinCode": "K7QM4P",
+    *          "status": "placed", "minutesAgo": 3, "subtotal": 15.5,
+    *          "lines": [{"name": "Plate", "detail": "Chow Mein, Orange Chicken, ...",
+    *                     "quantity": 1, "price": 10.5, "addedBy": "Amy"}, ...]}, ...]
+    */
+   private static void tickets(Context ctx, AuthService authService, TicketDao ticketDao)
+      throws AuthException {
+      Employee employee = authService.requireEmployee(ctx.header("Authorization"));
+      if (!"cashier".equalsIgnoreCase(employee.getRole())) {
+         ctx.status(403).json(Map.of("error", "Only a cashier can view pickup tickets."));
+         return;
+      }
+
+      ctx.header("Cache-Control", "no-store");
+      try {
+         ctx.json(ticketDao.loadTickets());
+      } catch (Exception e) {
+         ctx.status(500).json(Map.of("error", "Could not load pickup tickets. Please try again."));
+         System.err.println("Could not load pickup tickets: " + e.getMessage());
+      }
+   }
+
    private static void salesSummary(Context ctx, AuthService authService,
       SalesSummaryDao salesSummaryDao) throws AuthException {
       Employee employee = authService.requireEmployee(ctx.header("Authorization"));
