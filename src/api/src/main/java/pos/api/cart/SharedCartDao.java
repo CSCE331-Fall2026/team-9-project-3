@@ -5,6 +5,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
@@ -23,6 +24,9 @@ public class SharedCartDao {
    private static final String CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
    private static final int CODE_LENGTH = 6;
    private static final int MAX_CODE_TRIES = 10;
+
+   // The kinds of item that can go in a shared cart without a meal.
+   private static final List<String> SOLD_ALONE = Arrays.asList("Side", "Appetizer", "Drink");
 
    private static final String SELECT_COLUMNS =
       "SELECT id, join_code, host_email, host_name, status, created_at FROM shared_cart";
@@ -114,23 +118,34 @@ public class SharedCartDao {
    /**
     * Adds a menu item to a cart. Adding the same item again by the same person bumps the
     * quantity instead of making a second line. Returns false if the item is not on the menu
-    * or is not available.
+    * or is not available. Throws IllegalArgumentException (with a message for the customer) for
+    * a size, an entree, or anything else that cannot be added on its own.
     */
    public boolean addItem(int cartId, int menuItemId, String email, String name) {
       Connection conn = null;
       try {
          conn = Database.open();
 
-         // 1. Only items that are on the menu and available can be added.
+         // 1. Only items that are on the menu and available can be added, and only the kinds that
+         // are sold on their own. Sizes and entrees belong in a meal (addMeal). The placeholder
+         // row in category "Category" is not a real item.
          PreparedStatement check = conn.prepareStatement(
-            "SELECT 1 FROM menu_item WHERE id = ? AND is_available = TRUE");
+            "SELECT name, category FROM menu_item WHERE id = ? AND is_available = TRUE");
          check.setInt(1, menuItemId);
          ResultSet found = check.executeQuery();
-         boolean available = found.next();
+         MenuRow item = found.next()
+            ? new MenuRow(found.getString("name"), found.getString("category")) : null;
          found.close();
          check.close();
-         if (!available) {
+         if (item == null) {
             return false;
+         }
+         if ("Size".equals(item.category) || "Entree".equals(item.category)) {
+            throw new IllegalArgumentException(
+               item.name + " has to be part of a meal. Choose a size first.");
+         }
+         if (!SOLD_ALONE.contains(item.category)) {
+            throw new IllegalArgumentException(item.name + " cannot be added on its own.");
          }
 
          // 2. Add a new line, or add 1 to the quantity if this person already added this item.
@@ -148,6 +163,8 @@ public class SharedCartDao {
          insert.executeUpdate();
          insert.close();
          return true;
+      } catch (IllegalArgumentException e) {
+         throw e;
       } catch (Exception e) {
          throw new RuntimeException("Could not add that item: " + e.getMessage(), e);
       } finally {
