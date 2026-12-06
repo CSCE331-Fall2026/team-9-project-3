@@ -39,7 +39,7 @@ function CustomerMenu() {
         </div>
       </header>
 
-      <SharedCartPanel sharedCart={sharedCart} shared={shared} menuItems={items} />
+      <SharedCartPanel sharedCart={sharedCart} shared={shared} menuItems={items} userEmail={user?.email} />
 
       <TicketPanel
         ticket={cart.ticket}
