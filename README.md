@@ -5,12 +5,24 @@ A publicly hosted web POS and ordering system for Panda Express that supports ca
 ## Live Links
 - **Deployed app:** https://team-9-project-3-src.vercel.app/
 - **API:** https://team-9-project-3.onrender.com
-- **Documentation:** TBD
+- **Documentation:** https://team-9-project-3.pages.dev (Cloudflare Pages, built from `/docs`)
+- **System status:** https://team-9-project-3-src.vercel.app/status
 - **Project board (backlog + burn-up):** https://github.com/orgs/CSCE331-Fall2026/projects/28/views/1
 
 ## Current sprint
 
-Sprint 2 is closed. Planned **28** points (#21–#27); completed **28**. Sprint 3 is planned at **26** points (#35–#42), under Sprint 2’s velocity. Owners: Jack #36+#40, Nevin #35+#42, Dishant #39+#41, Ayaan #37+#38. Demo target: two customers on one shared cart, the host places one pickup order, and friends and the cashier see that group ticket. User study 2 also adds a 1-point menu fix (#42): My cart above Shared cart, and add shared items from the picture cards. Stories: `sprint-materials/sprint3-issue-drafts.md`. Goals: `sprint-materials/sprint-goals.md`. Study: `sprint-materials/user-study-2.md`. Sprint 2 record: `sprint-materials/sprint2-meetings.md`, `sprint-materials/sprint2-burn-up.jpg`. Board: link above. After pulling shared-cart changes, run `db/shared-cart.sql` on Neon so `shared_cart_item` exists.
+Sprint 3 is the final sprint: issues #35–#42, 26 points. It finishes the novel feature. Two customers share one cart, the host places it as one pickup order, friends see that it was placed, and the cashier opens it as one group ticket. It also covers the WCAG 2.2 AA pass (#40), the menu fix from user study 2 (#42), and these final docs (#41). Stories: `sprint-materials/sprint3-issue-drafts.md`. Goals: `sprint-materials/sprint-goals.md`. Study: `sprint-materials/user-study-2.md`. Board: link above.
+
+## Sprint 3 demo path
+
+You need two customer Google accounts and one cashier account (an email in the `employee` table).
+
+1. Open the status page and wait for **Connected**. The free Render API sleeps when idle and can take up to a minute to wake up.
+2. Customer A signs in at `/customer/login` and selects **Create shared cart**.
+3. Customer B signs in at `/customer/login` in another browser, types the code, and selects **Join cart**.
+4. Both add food to the shared cart (a meal or an extra). Each line shows who added it, and both see the same subtotal.
+5. Customer A selects **Place group pickup order**. Both customers see the order number.
+6. The cashier signs in at `/login` and opens **Pickup tickets** from the cashier home. The group order is one ticket with each line, who added it, the price, and the same subtotal.
 
 ## Roles
 | Name | Role |
@@ -21,7 +33,7 @@ Sprint 2 is closed. Planned **28** points (#21–#27); completed **28**. Sprint 
 | Ayaan Budhwani | Back-end Lead |
 
 ## Novel Feature
-**What it is:** Group / shared cart ordering. Customers can create or join a shared order with a short code or link, each person adds their own items to one cart in real time, and one person submits a single pickup order when the group is ready.
+**What it is:** Group / shared cart ordering. Customers can create or join a shared order with a short code, each person adds their own items to one cart in real time, and one person submits a single pickup order when the group is ready.
 
 **Motivation:** Groups often struggle to collect everyone’s picks into one ticket, which slows the line and causes wrong or incomplete orders. This feature helps **customers** order together without phone-tag, and gives **cashiers** one clean group ticket instead of several partial ones.
 
@@ -42,7 +54,7 @@ db/          Neon schema + menu seed (see db/README.md)
 ## Local development
 
 ### Database
-Follow `db/README.md` to create a Neon project and load `db/schema.sql` + `db/seed-menu.sql` + `db/store.sql` (orders need the store row).  
+Follow `db/README.md` to create a Neon project and load the scripts in this order: `db/schema.sql`, `db/seed-menu.sql`, `db/store.sql` (orders need the store row), `db/seed-inventory.sql`, `db/menu-images.sql`, `db/migrations/001-customer-google-subject.sql`, and `db/shared-cart.sql`.  
 For employee Google login, also run `db/employee.sql` (see `docs/google-oauth-setup.md`).
 
 ### API
@@ -76,11 +88,12 @@ npm run dev
 
 Employee login lives at `/login`. Cashier/manager homes are protected routes.
 
-## Deploy (Sprint 1)
+## Deploy
 1. Neon: create DB, run schema + seed, copy connection string.
 2. Render: create Web Service from this repo, root `src/api`, Docker runtime, set `DATABASE_URL`.
 3. Vercel: import repo, root `src/web`, set `VITE_API_URL` to the Render URL, redeploy.
-4. Update the Live Links above with the Vercel and Render URLs.
+4. Cloudflare Pages: create a Pages project from this repo with no framework and no build command, and set the build output directory to `docs`. It serves `docs/index.html`.
+5. Update the Live Links above with the Vercel, Render, and Cloudflare Pages URLs.
 
 ## Customer menu browsing
 
