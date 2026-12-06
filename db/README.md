@@ -15,6 +15,7 @@ psql "$DATABASE_URL" -f db/store.sql
 psql "$DATABASE_URL" -f db/seed-inventory.sql
 psql "$DATABASE_URL" -f db/shared-cart.sql
 psql "$DATABASE_URL" -f db/menu-images.sql
+psql "$DATABASE_URL" -f db/migrations/001-customer-google-subject.sql
 ```
 
 If the database already exists from an earlier Sprint, run the later scripts again:
