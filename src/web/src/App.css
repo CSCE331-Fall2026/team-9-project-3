@@ -58,6 +58,11 @@
   color: #9b1c1c;
 }
 
+.pill.checking {
+  background: #f7efe8;
+  color: #3a312b;
+}
+
 .meta {
   color: #3a312b;
   font-size: 0.95rem;
