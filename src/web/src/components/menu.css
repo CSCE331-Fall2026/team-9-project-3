@@ -6,13 +6,18 @@
 }
 
 .category-tab {
-  padding: 0.4rem 0.9rem;
-  border: 1px solid #d8c9bd;
-  border-radius: 999px;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid #c9b4a5;
+  border-radius: 2px;
   background: #fff;
   color: inherit;
   font: inherit;
+  font-size: 0.92rem;
   cursor: pointer;
+}
+
+.category-tab:hover {
+  border-color: #7a2e12;
 }
 
 .category-tab.active {
@@ -43,8 +48,8 @@
   flex-direction: column;
   gap: 0.25rem;
   padding: 1rem;
-  border: 1px solid #eadfd5;
-  border-radius: 12px;
+  border: 1px solid #e4d5c8;
+  border-radius: 2px;
   background: #fff;
   overflow: hidden;
 }
@@ -60,7 +65,7 @@
   justify-content: space-between;
   gap: 1rem;
   padding: 0.5rem 0.75rem;
-  border-radius: 6px;
+  border-radius: 2px;
 }
 
 .menu-card__media {

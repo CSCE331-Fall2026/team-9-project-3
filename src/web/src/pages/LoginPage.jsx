@@ -1,4 +1,5 @@
 import { GoogleLogin } from '@react-oauth/google'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { usePageTitle } from '../lib/usePageTitle'
@@ -12,7 +13,22 @@ export default function LoginPage({ customer = false }) {
   const navigate = useNavigate()
   const location = useLocation()
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
+  const signInRef = useRef(null)
+  const [buttonWidth, setButtonWidth] = useState(null)
   usePageTitle(customer ? 'Customer sign-in · Panda Express' : 'Employee sign-in · Panda Express')
+
+  useLayoutEffect(() => {
+    const el = signInRef.current
+    if (!el) return undefined
+    const fit = () => {
+      const next = Math.max(200, Math.min(400, Math.floor(el.clientWidth)))
+      setButtonWidth((current) => (current != null && Math.abs(current - next) < 4 ? current : next))
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
 
   if (!loading && user) {
     return <Navigate to={homeForRole(user.role)} replace />
@@ -30,32 +46,34 @@ export default function LoginPage({ customer = false }) {
 
   return (
     <main className="page login-page">
-      <header className="header">
+      <section className="login-card">
         <p className="brand">Team 9 · Panda Express POS</p>
         <h1>{customer ? 'Customer' : 'Employee'} sign in</h1>
         <p className="lede">
-          {customer ? 'Use your Google account to browse the menu and add items to your cart.' : 'Use your Google account. Access is limited to emails listed as cashier or manager.'}
+          {customer
+            ? 'Use your Google account to browse the menu and add items to your cart.'
+            : 'Use your Google account. Access is limited to emails listed as cashier or manager.'}
         </p>
-        <div className="actions">
+        <div className="login-card__signin" ref={signInRef}>
+          {!clientId ? (
+            <p className="error" role="alert">
+              Missing <code>VITE_GOOGLE_CLIENT_ID</code>. Add it to your local env and Vercel.
+            </p>
+          ) : buttonWidth ? (
+            <GoogleLogin
+              onSuccess={handleSuccess}
+              onError={() => setError('Google sign-in was cancelled or failed.')}
+              useOneTap={false}
+              width={String(buttonWidth)}
+            />
+          ) : null}
+          {error ? <p className="error" role="alert">{error}</p> : null}
+        </div>
+        <p className="login-switch">
           <Link className="text-link" to={customer ? '/login' : '/customer/login'}>
             {customer ? 'Employee sign in' : 'Customer sign in'}
           </Link>
-        </div>
-      </header>
-
-      <section className="login-card" aria-live="polite">
-        {!clientId ? (
-          <p className="error" role="alert">
-            Missing <code>VITE_GOOGLE_CLIENT_ID</code>. Add it to your local env and Vercel.
-          </p>
-        ) : (
-          <GoogleLogin
-            onSuccess={handleSuccess}
-            onError={() => setError('Google sign-in was cancelled or failed.')}
-            useOneTap={false}
-          />
-        )}
-        {error ? <p className="error" role="alert">{error}</p> : null}
+        </p>
       </section>
     </main>
   )

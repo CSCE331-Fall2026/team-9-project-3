@@ -1,25 +1,31 @@
 .page {
   max-width: 720px;
   margin: 0 auto;
-  padding: 2.5rem 1.25rem 4rem;
+  padding: 1.75rem 1.25rem 4rem;
   overflow-wrap: anywhere;
 }
 
+.page:has(.menu-grid--customer) {
+  max-width: 1080px;
+}
+
 .header {
-  margin-bottom: 2rem;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #e4d5c8;
 }
 
 .brand {
-  margin: 0 0 0.5rem;
-  font-size: 0.95rem;
-  letter-spacing: 0.04em;
+  margin: 0 0 0.35rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: #7a2e12;
 }
 
 .header h1 {
-  margin: 0 0 0.5rem;
-  font-size: clamp(1.75rem, 4vw, 2.35rem);
+  margin: 0 0 0.35rem;
+  font-size: 2rem;
   line-height: 1.15;
 }
 
@@ -42,10 +48,11 @@
 
 .pill {
   display: inline-block;
-  padding: 0.25rem 0.65rem;
-  border-radius: 999px;
-  font-size: 0.9rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 2px;
+  font-size: 0.8rem;
   font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 .pill.ok {
@@ -107,9 +114,49 @@
   font-weight: 600;
 }
 
+.page.login-page {
+  min-height: calc(100vh - 6px);
+  max-width: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem 1.25rem;
+}
+
 .login-card {
-  margin-top: 1.5rem;
-  padding: 1.25rem 0;
+  width: min(100%, 26rem);
+  min-width: 0;
+  margin: 0;
+  padding: 1.6rem 1.5rem 1.15rem;
+  background: #fff;
+  border: 1px solid #e4d5c8;
+  border-top: 4px solid #d62300;
+}
+
+.login-card h1 {
+  margin: 0 0 0.4rem;
+  font-size: 1.65rem;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.login-card .lede {
+  margin: 0 0 1.35rem;
+}
+
+.login-card__signin {
+  width: 100%;
+  min-height: 40px;
+}
+
+.login-card__signin .error {
+  margin: 0.75rem 0 0;
+}
+
+.login-switch {
+  margin: 1.35rem 0 0;
+  padding-top: 0.9rem;
+  border-top: 1px solid #e4d5c8;
 }
 
 .actions {
@@ -129,8 +176,8 @@
   border: 1px solid #c9b4a5;
   background: #fff;
   color: #1c1410;
-  border-radius: 0.4rem;
-  padding: 0.4rem 0.8rem;
+  border-radius: 2px;
+  padding: 0.4rem 0.75rem;
   cursor: pointer;
   font: inherit;
 }
@@ -165,18 +212,28 @@
   width: 100%;
   max-width: 420px;
   margin: 0 0 1rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid #d8c9bd;
-  border-radius: 8px;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid #c9b4a5;
+  border-radius: 2px;
   font: inherit;
+  background: #fff;
 }
 
 .inventory-page { max-width: 1100px; }
 .inventory-table-scroll { overflow-x: auto; }
-.inventory-table { width: 100%; border-collapse: collapse; text-align: left; }
-.inventory-table caption { text-align: left; margin-bottom: 0.75rem; color: #3a312b; }
+.inventory-table { width: 100%; min-width: 44rem; border-collapse: collapse; text-align: left; background: #fff; }
+.inventory-table caption { text-align: left; margin-bottom: 0.5rem; color: #3a312b; }
 .inventory-table th,
-.inventory-table td { padding: 0.75rem; border-bottom: 1px solid #e4d8cf; }
-.inventory-table thead { background: #f7efe8; }
+.inventory-table td { padding: 0.6rem 0.7rem; border-bottom: 1px solid #e4d5c8; }
+.inventory-table thead th {
+  background: #f7efe8;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.inventory-table th,
+.inventory-table td { white-space: nowrap; }
 .inventory-table .pill { white-space: nowrap; }
 .secondary:disabled { opacity: 0.6; cursor: wait; }

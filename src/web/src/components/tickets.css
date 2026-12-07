@@ -8,14 +8,14 @@
 }
 
 .ticket {
-  padding: 1rem;
-  border: 1px solid #eadfd5;
-  border-radius: 12px;
+  padding: 1rem 1.1rem;
+  border: 1px solid #e4d5c8;
+  border-radius: 2px;
   background: #fff;
 }
 
 .ticket--group {
-  border: 2px solid #d62300;
+  border-left: 4px solid #d62300;
 }
 
 .ticket__head {
@@ -59,8 +59,11 @@
   vertical-align: top;
 }
 
-.ticket__lines thead {
+.ticket__lines thead th {
   background: #f7efe8;
+  font-size: 0.78rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
 }
 
 .ticket__lines td:last-child {

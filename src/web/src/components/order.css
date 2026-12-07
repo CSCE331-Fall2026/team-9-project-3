@@ -1,8 +1,8 @@
 .order-panel {
-  margin-top: 1.75rem;
-  padding: 1rem;
-  border: 1px solid #eadfd5;
-  border-radius: 12px;
+  margin-top: 1.25rem;
+  padding: 1rem 1.1rem 1.1rem;
+  border: 1px solid #e4d5c8;
+  border-radius: 2px;
   background: #fff;
 }
 
@@ -22,12 +22,18 @@
 .order-panel button:not(.secondary),
 .add-button {
   border: 1px solid #d62300;
-  border-radius: 0.4rem;
-  padding: 0.4rem 0.9rem;
+  border-radius: 2px;
+  padding: 0.45rem 0.85rem;
   background: #d62300;
   color: #fff;
   font: inherit;
   cursor: pointer;
+}
+
+.order-panel button:not(.secondary):hover,
+.add-button:hover {
+  background: #b51e00;
+  border-color: #b51e00;
 }
 
 .order-panel button:disabled,
@@ -93,8 +99,8 @@
 .meal {
   margin: 0 0 0.75rem;
   padding: 0.75rem;
-  border: 1px solid #eadfd5;
-  border-radius: 10px;
+  border: 1px solid #e4d5c8;
+  border-radius: 2px;
 }
 
 .meal--active {
@@ -142,7 +148,7 @@
 .order-saved {
   margin: 0 0 0.75rem;
   padding: 0.5rem 0.75rem;
-  border-radius: 8px;
+  border-radius: 2px;
   background: #e4f5e8;
   color: #1f6b34;
 }
