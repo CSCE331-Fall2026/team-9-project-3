@@ -92,7 +92,7 @@ Employee login lives at `/login`. Cashier/manager homes are protected routes.
 1. Neon: create DB, run schema + seed, copy connection string.
 2. Render: create Web Service from this repo, root `src/api`, Docker runtime, set `DATABASE_URL`.
 3. Vercel: import repo, root `src/web`, set `VITE_API_URL` to the Render URL, redeploy.
-4. Cloudflare Pages: create a Pages project from this repo with no framework and no build command, and set the build output directory to `docs`. It serves `docs/index.html`.
+4. Cloudflare Pages: create a Pages project from this repo with no framework and no build command, and set the build output directory to `docs`. It serves `docs/index.html` and redeploys on every push to `main`. Ours is `team-9-project-3` (set up Dec 6, 2026).
 5. Update the Live Links above with the Vercel, Render, and Cloudflare Pages URLs.
 
 ## Customer menu browsing
