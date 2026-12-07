@@ -5,7 +5,7 @@ A publicly hosted web POS and ordering system for Panda Express that supports ca
 ## Live Links
 - **Deployed app:** https://team-9-project-3-src.vercel.app/
 - **API:** https://team-9-project-3.onrender.com
-- **Documentation:** https://team-9-project-3.pages.dev (Cloudflare Pages, built from `/docs`)
+- **Documentation:** https://team-9-project-3.pages.dev (Cloudflare Pages, built from `/docs`): demo guide, JavaDoc for the API (`/api/`), and JSDoc for the web app (`/web/`)
 - **System status:** https://team-9-project-3-src.vercel.app/status
 - **Project board (backlog + burn-up):** https://github.com/orgs/CSCE331-Fall2026/projects/28/views/1
 
@@ -54,7 +54,7 @@ db/          Neon schema + menu seed (see db/README.md)
 ## Local development
 
 ### Database
-Follow `db/README.md` to create a Neon project and load the scripts in this order: `db/schema.sql`, `db/seed-menu.sql`, `db/store.sql` (orders need the store row), `db/seed-inventory.sql`, `db/menu-images.sql`, `db/migrations/001-customer-google-subject.sql`, and `db/shared-cart.sql`.  
+Follow `db/README.md` to create a Neon project and load the scripts in this order: `db/schema.sql`, `db/seed-menu.sql`, `db/store.sql` (orders need the store row), `db/seed-inventory.sql`, `db/seed-recipes.sql`, `db/menu-images.sql`, `db/migrations/001-customer-google-subject.sql`, `db/shared-cart.sql`, then the Project 2 order history: `db/migrations/002-project2-order-history.sql` and `db/seed-order-history.sql`.  
 For employee Google login, also run `db/employee.sql` (see `docs/google-oauth-setup.md`).
 
 ### API
@@ -72,7 +72,7 @@ Create order (cashier sign-in required): `POST /api/orders` with `{"items": [{"m
 
 Shared cart (customer sign-in required): `POST /api/shared-carts` creates one and returns its `joinCode`. `GET /api/shared-carts/mine` returns the open cart this customer hosts, or `null`. `POST /api/shared-carts/join` with `{"joinCode": "K7QM4P"}` joins a cart (404 for a wrong or closed code). `GET /api/shared-carts/{code}` returns the cart, extra items, meals, and subtotal, including a cart whose group order was already placed (`orderId`, `orderSubtotal`). `POST /api/shared-carts/{code}/items` adds a side, appetizer, or drink. `POST /api/shared-carts/{code}/meals` adds a meal (`sizeId`, `sideIds`, `entreeIds`). The host places one pickup order with `POST /api/shared-carts/{code}/checkout`. Sign-out does not close the cart. The host closes an open cart with `POST /api/shared-carts/close-mine`. Needs `db/shared-cart.sql` loaded.
 
-Sales summary (manager sign-in required): `GET /api/manager/sales-summary?days=7` returns the order count, sales total, average order, and latest orders for the last 1, 7, or 30 days. The page is `/manager/sales`.
+Sales summary (manager sign-in required): `GET /api/manager/sales-summary?days=7` returns the order count, sales total, average order, totals by day, and latest orders for the last 1, 7, or 30 days. `days=0` covers all order history, including the 91,500 Project 2 orders, with totals by month. The page is `/manager/sales`, and **Download report** saves the window on screen as a CSV file.
 
 Pickup tickets (cashier sign-in required): `GET /api/cashier/tickets` returns the 20 newest pickup orders. A placed shared cart is one group ticket with each line, who added it, and its price. A personal pickup order is its own ticket. The page is `/cashier/tickets`, linked from the cashier home.
 

@@ -1,0 +1,1 @@
+packageSearchIndex = [{"l":"All Packages","u":"allpackages-index.html"},{"l":"pos.api"},{"l":"pos.api.auth"},{"l":"pos.api.cart"},{"l":"pos.api.db"},{"l":"pos.api.inventory"},{"l":"pos.api.menu"},{"l":"pos.api.order"}];updateSearchResults();

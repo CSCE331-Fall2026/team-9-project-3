@@ -1,8 +1,21 @@
+/**
+ * One cashier pickup ticket.
+ * @module components/TicketCard
+ */
+
 import { formatMoney } from '../lib/order'
 import { timeAgo } from '../lib/sales'
 import './tickets.css'
 
-// One pickup ticket. A group order is one card with every person's lines on it.
+/**
+ * Shows one pickup order as a card. A group order is one card with every person's lines on it.
+ * The lines are a table with a caption and row headers so a screen reader reads each item with
+ * who added it and its price.
+ *
+ * @param {{ticket: {orderId: number, group: boolean, customerName: string, joinCode: ?string, minutesAgo: number, subtotal: number, lines: Array<{name: string, detail: string, quantity: number, price: number, addedBy: string}>}}} props
+ *   the ticket from the API
+ * @returns {JSX.Element} the card
+ */
 function TicketCard({ ticket }) {
   const heading = ticket.group
     ? `Group order #${ticket.orderId}`

@@ -1,10 +1,22 @@
+/**
+ * Pickup tickets for the cashier.
+ * @module hooks/useTickets
+ */
+
 import { useEffect, useState } from 'react'
 import { fetchTickets } from '../api/tickets'
 
-// Checks for new pickup orders every 15 seconds, so a placed group order shows up on its own.
+/**
+ * Checks for new pickup orders every 15 seconds, so a placed group order shows up on its own.
+ */
 const POLL_MS = 15000
 
-// Pickup tickets for the cashier. refresh() asks the API right away.
+/**
+ * Loads pickup tickets now and every 15 seconds. Polling stops when the page closes.
+ *
+ * @param {string} token cashier session token
+ * @returns {{tickets: Array<object>, loading: boolean, error: string, refresh: function(): void}} the ticket state
+ */
 export function useTickets(token) {
   const [tickets, setTickets] = useState([])
   const [loading, setLoading] = useState(true)
@@ -14,6 +26,11 @@ export function useTickets(token) {
   useEffect(() => {
     let cancelled = false
 
+    /**
+     * Fetches the tickets; keeps the old list on error and shows the message.
+     *
+     * @returns {Promise<void>}
+     */
     async function load() {
       try {
         const data = await fetchTickets(token)
@@ -41,6 +58,11 @@ export function useTickets(token) {
     }
   }, [token, refreshCount])
 
+  /**
+   * Asks the API right away.
+   *
+   * @returns {void}
+   */
   function refresh() {
     setRefreshCount((count) => count + 1)
   }

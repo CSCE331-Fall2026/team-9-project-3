@@ -1,31 +1,38 @@
-import { Link } from 'react-router-dom'
+/**
+ * Cashier pickup tickets screen at `/cashier/tickets`.
+ * @module pages/CashierTickets
+ */
+
 import { useAuth } from '../auth/AuthContext'
+import AppBar, { CASHIER_LINKS } from '../components/AppBar'
 import TicketCard from '../components/TicketCard'
 import { useTickets } from '../hooks/useTickets'
 import { usePageTitle } from '../lib/usePageTitle'
 import '../components/tickets.css'
 
-// Pickup tickets for the cashier. A shared cart the host placed is one group ticket,
-// so the group is rung up once. A personal pickup order is its own ticket.
+/**
+ * Lists pickup tickets, newest first. A shared cart the host placed is one group ticket, so the
+ * group is rung up once; a personal pickup order is its own ticket. Checks for new orders every
+ * 15 seconds, and Refresh checks right away.
+ *
+ * @returns {JSX.Element} the page
+ */
 export default function CashierTickets() {
-  const { token, logout } = useAuth()
+  const { token, user, logout } = useAuth()
   usePageTitle('Pickup tickets · Panda Express')
   const { tickets, loading, error, refresh } = useTickets(token)
 
   return (
+    <>
+    <AppBar links={CASHIER_LINKS} name={user?.name} onSignOut={logout} />
     <main className="page tickets-page">
-      <header className="header">
-        <p className="brand">Team 9 · Panda Express POS</p>
+      <header className="page-head">
         <h1>Pickup tickets</h1>
         <p className="lede">
           Newest first. A group order shows as one ticket with every person&apos;s items.
           This page checks for new orders every 15 seconds.
         </p>
-        <div className="actions">
-          <Link className="text-link" to="/cashier">Cashier home</Link>
-          <button type="button" className="secondary" onClick={refresh}>Refresh</button>
-          <button type="button" className="secondary" onClick={logout}>Sign out</button>
-        </div>
+        <button type="button" className="secondary" onClick={refresh}>Refresh</button>
       </header>
 
       <section aria-label="Pickup tickets" aria-busy={loading}>
@@ -41,5 +48,6 @@ export default function CashierTickets() {
         </div>
       </section>
     </main>
+    </>
   )
 }

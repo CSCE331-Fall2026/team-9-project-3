@@ -1,8 +1,251 @@
 .page {
   max-width: 720px;
   margin: 0 auto;
-  padding: 1.75rem 1.25rem 4rem;
+  padding: 1.5rem 1.25rem 4rem;
   overflow-wrap: anywhere;
+}
+
+.translate-bar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.35rem 1.25rem;
+  background: #fff;
+  border-bottom: 1px solid #e4d5c8;
+}
+
+.translate-bar__label {
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #7a2e12;
+  font-weight: 600;
+}
+
+.goog-te-banner-frame,
+iframe.skiptranslate {
+  display: none !important;
+}
+
+body {
+  top: 0 !important;
+}
+
+.goog-te-gadget {
+  font-family: inherit !important;
+  font-size: 0.85rem !important;
+  color: #3a312b !important;
+}
+
+.goog-te-gadget .goog-te-combo {
+  margin: 0 0.35rem 0 0;
+  padding: 0.2rem 0.35rem;
+  border: 1px solid #c9b4a5;
+  border-radius: 2px;
+  background: #fff;
+  color: #1c1410;
+  max-width: 12rem;
+}
+
+@media (max-width: 420px) {
+  .menu-grid--customer {
+    grid-template-columns: 1fr;
+  }
+
+  .translate-bar {
+    justify-content: flex-start;
+  }
+}
+
+.app-bar {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  min-height: 3.5rem;
+  padding: 0.45rem 1.25rem;
+  background: #fff;
+  border-bottom: 1px solid #e4d5c8;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+.app-bar__brand {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  min-width: 10rem;
+}
+
+.app-bar__mark {
+  width: 0.7rem;
+  height: 0.7rem;
+  background: #d62300;
+  align-self: center;
+}
+
+.app-bar__title {
+  font-family: Palatino, 'Palatino Linotype', 'Iowan Old Style', Georgia, serif;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.app-bar__product {
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #7a2e12;
+}
+
+.app-bar__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.25rem;
+  flex: 1;
+}
+
+.app-bar__link {
+  color: #1c1410;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.92rem;
+  padding: 0.35rem 0.6rem;
+  border-bottom: 2px solid transparent;
+}
+
+.app-bar__link:hover {
+  color: #7a2e12;
+}
+
+.app-bar__link.is-active {
+  border-bottom-color: #d62300;
+  color: #7a2e12;
+}
+
+.app-bar__account {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-left: auto;
+}
+
+.app-bar__who {
+  color: #3a312b;
+  font-size: 0.9rem;
+}
+
+.page-head {
+  margin-bottom: 1.15rem;
+}
+
+.page-head h1 {
+  margin: 0 0 0.3rem;
+  font-size: 1.7rem;
+  line-height: 1.15;
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.home-card {
+  display: block;
+  background: #fff;
+  border: 1px solid #e4d5c8;
+  padding: 1rem 1.05rem 0.95rem;
+  text-decoration: none;
+  color: inherit;
+}
+
+.home-card:hover {
+  border-color: #7a2e12;
+}
+
+.home-card strong {
+  display: block;
+  font-family: Palatino, 'Palatino Linotype', 'Iowan Old Style', Georgia, serif;
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.home-card span {
+  color: #3a312b;
+  font-size: 0.92rem;
+}
+
+.customer-layout,
+.counter-layout {
+  display: grid;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.customer-layout {
+  grid-template-columns: minmax(0, 1fr) 22rem;
+}
+
+.customer-layout .menu {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.customer-layout .cart-stack {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.counter-layout {
+  grid-template-columns: 20.5rem minmax(0, 1fr);
+}
+
+.cart-stack,
+.counter-layout .order-panel {
+  position: sticky;
+  top: 4.6rem;
+}
+
+.cart-stack .order-panel,
+.counter-layout .order-panel,
+.cart-stack .shared-cart {
+  margin-top: 0;
+}
+
+.cart-stack .shared-cart {
+  margin-top: 1rem;
+}
+
+.page.wide {
+  max-width: 1120px;
+}
+
+@media (max-width: 900px) {
+  .app-bar {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    padding-top: 0.65rem;
+    padding-bottom: 0.65rem;
+  }
+
+  .app-bar__account {
+    width: 100%;
+    margin-left: 0;
+    justify-content: space-between;
+  }
+
+  .customer-layout,
+  .counter-layout {
+    display: block;
+  }
+
+  .cart-stack,
+  .counter-layout .order-panel {
+    position: static;
+  }
 }
 
 .page:has(.menu-grid--customer) {

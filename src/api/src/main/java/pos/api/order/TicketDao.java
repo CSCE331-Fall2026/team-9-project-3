@@ -19,10 +19,13 @@ import pos.api.db.Database;
  * the person who added it. A personal pickup order is its own ticket.
  */
 public class TicketDao {
+   /** Most tickets loaded at once. */
    private static final int TICKET_LIMIT = 20;
 
-   // Pickup orders, newest first. shared_cart.order_id is set when the host places the cart,
-   // so a matching cart row means this order is a group order.
+   /**
+    * Pickup orders, newest first. {@code shared_cart.order_id} is set when the host places the cart,
+    * so a matching cart row means this order is a group order.
+    */
    private static final String TICKETS_SQL =
       "SELECT o.id, o.total, o.status, c.name AS customer_name, "
       + "sc.id AS cart_id, sc.join_code, sc.host_name, "
@@ -35,17 +38,33 @@ public class TicketDao {
       + "ORDER BY o.created_at DESC, o.id DESC "
       + "LIMIT ?";
 
+   /** Saved lines of one order with each item's name and category, in the order they were written. */
    private static final String ORDER_LINES_SQL =
       "SELECT m.name, m.category, oi.quantity, oi.unit_price "
       + "FROM order_item oi JOIN menu_item m ON m.id = oi.menu_item_id "
       + "WHERE oi.order_id = ? ORDER BY oi.id";
 
+   /** Loads the lines of a group order from its shared cart. */
    private final SharedCartDao sharedCartDao;
 
+   /**
+    * Creates the ticket reader.
+    *
+    * @param sharedCartDao used to load the lines of a group order from its shared cart
+    */
    public TicketDao(SharedCartDao sharedCartDao) {
       this.sharedCartDao = sharedCartDao;
    }
 
+   /**
+    * Loads the 20 newest pickup orders as cashier tickets, newest first. An order whose id is on a
+    * shared cart becomes one group ticket.
+    *
+    * @return one map per ticket with {@code orderId}, {@code group}, {@code status},
+    *         {@code minutesAgo}, {@code subtotal}, {@code customerName}, {@code joinCode} (null for a
+    *         personal order), and {@code lines}
+    * @throws Exception if the database cannot be reached or a query fails
+    */
    public List<Map<String, Object>> loadTickets() throws Exception {
       List<Map<String, Object>> tickets = new ArrayList<>();
       try (Connection conn = Database.open();
@@ -60,6 +79,15 @@ public class TicketDao {
       return tickets;
    }
 
+   /**
+    * Turns one row of the ticket query into a ticket, loading its lines from the shared cart for
+    * a group order or from {@code order_item} for a personal one.
+    *
+    * @param conn open connection
+    * @param rows result set positioned on an order
+    * @return the ticket map
+    * @throws Exception if a query fails
+    */
    private Map<String, Object> readTicket(Connection conn, ResultSet rows) throws Exception {
       int orderId = rows.getInt("id");
       Object cartId = rows.getObject("cart_id");
@@ -87,7 +115,12 @@ public class TicketDao {
       return ticket;
    }
 
-   // One line per meal and per extra in the shared cart, each with who added it.
+   /**
+    * Builds one line per meal and per extra in a placed shared cart, each with who added it.
+    *
+    * @param cartId shared cart the order came from
+    * @return ticket lines, meals first, then extras
+    */
    private List<Map<String, Object>> groupLines(int cartId) {
       List<Map<String, Object>> lines = new ArrayList<>();
       for (SharedCartMeal meal : sharedCartDao.loadMeals(cartId)) {
@@ -104,9 +137,17 @@ public class TicketDao {
       return lines;
    }
 
-   // A personal order has one customer, so every line was added by them.
-   // order_item stores a meal as its size row followed by its sides and entrees. Those parts
-   // are folded back into one meal line, the same way the group ticket shows a meal.
+   /**
+    * Builds the lines of a personal pickup order. Every line was added by the one customer.
+    * {@code order_item} stores a meal as its size row followed by its sides and entrees, so those
+    * parts are folded back into one meal line, the same way the group ticket shows a meal.
+    *
+    * @param conn open connection
+    * @param orderId order to read
+    * @param customerName name to show as who added each line
+    * @return ticket lines in order
+    * @throws Exception if the query fails
+    */
    private List<Map<String, Object>> personalLines(Connection conn, int orderId,
       String customerName) throws Exception {
       List<Map<String, Object>> lines = new ArrayList<>();
@@ -140,12 +181,28 @@ public class TicketDao {
       return lines;
    }
 
-   // Entrees are only sold inside a meal. A side bought on its own has a price, so it stays
-   // its own line instead of being folded into the meal before it.
+   /**
+    * Decides whether an order item belongs to the meal before it. Entrees are only sold inside a
+    * meal. A side bought on its own has a price, so it stays its own line.
+    *
+    * @param category item category
+    * @param price line price
+    * @return true for an entree, or a side priced at $0
+    */
    private static boolean isMealPart(String category, double price) {
       return "Entree".equals(category) || ("Side".equals(category) && price == 0.0);
    }
 
+   /**
+    * Builds one ticket line map.
+    *
+    * @param name item or size name
+    * @param detail sides and entrees of a meal, or an empty string
+    * @param quantity how many
+    * @param price line price in dollars; rounded to cents here
+    * @param addedBy name of the person who added it
+    * @return map with {@code name}, {@code detail}, {@code quantity}, {@code price}, and {@code addedBy}
+    */
    private static Map<String, Object> line(String name, String detail, int quantity,
       double price, String addedBy) {
       Map<String, Object> line = new LinkedHashMap<>();
@@ -157,7 +214,14 @@ public class TicketDao {
       return line;
    }
 
-   // Show the name when there is one, otherwise the email, the same as the shared cart does.
+   /**
+    * Picks the label for who added a line: the name when there is one, otherwise the email,
+    * the same as the shared cart does.
+    *
+    * @param name display name, may be blank
+    * @param email email address
+    * @return the name or the email
+    */
    private static String personName(String name, String email) {
       if (name != null && !name.isBlank()) {
          return name;
@@ -165,7 +229,12 @@ public class TicketDao {
       return email;
    }
 
-   // Totals are FLOAT in the schema, so round before sending them to the screen.
+   /**
+    * Rounds a dollar amount to cents. Totals are FLOAT in the schema.
+    *
+    * @param amount dollars
+    * @return the amount rounded to 2 decimal places
+    */
    private static double roundToCents(double amount) {
       return Math.round(amount * 100.0) / 100.0;
    }

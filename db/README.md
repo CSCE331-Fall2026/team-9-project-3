@@ -13,9 +13,12 @@ psql "$DATABASE_URL" -f db/schema.sql
 psql "$DATABASE_URL" -f db/seed-menu.sql
 psql "$DATABASE_URL" -f db/store.sql
 psql "$DATABASE_URL" -f db/seed-inventory.sql
+psql "$DATABASE_URL" -f db/seed-recipes.sql
 psql "$DATABASE_URL" -f db/shared-cart.sql
 psql "$DATABASE_URL" -f db/menu-images.sql
 psql "$DATABASE_URL" -f db/migrations/001-customer-google-subject.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/migrations/002-project2-order-history.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/seed-order-history.sql
 ```
 
 If the database already exists from an earlier Sprint, run the later scripts again:
@@ -34,17 +37,16 @@ psql "$DATABASE_URL" -f db/employee.sql
 
 Update the seeded emails to real Google accounts (see `docs/google-oauth-setup.md`).
 
-## Full Project 2 data (optional later)
+## Project 2 order history
 
-`db/seed-menu.sql` is enough for the Sprint 1 deploy demo. To load the full order history from Project 2, on a machine with VPN access:
-
-```bash
-pg_dump -h csce-315-db.engr.tamu.edu -p 5432 -U team9 -d team9db --data-only \
-  > /tmp/team9db-data.sql
-psql "$DATABASE_URL" -f /tmp/team9db-data.sql
-```
-
-Document any schema differences in `CHANGELOG.md`.
+`db/seed-order-history.sql` holds the Project 2 order history unchanged: 91,500 orders from
+Sept 2, 2024 to Aug 31, 2025 and their 235,531 order items, all guest orders at store 1. Run
+`db/migrations/002-project2-order-history.sql` first. It moves any orders saved while building
+Project 3 (created in 2026) above the Project 2 id range, along with their order items,
+payments, and shared cart links, and adds indexes on `order_item.order_id` and
+`orders.created_at`. Both scripts are safe to run again. The manager **Sales** page shows this
+history under **All history**, totaled by month. Loaded on the team's Neon database on
+Dec 6, 2026.
 
 ## Local API without exporting DATABASE_URL
 

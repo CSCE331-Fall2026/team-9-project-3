@@ -9,14 +9,23 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Opens JDBC connections for the API.
- * Prefer DATABASE_URL (Neon / Render). Fall back to local/db.txt for laptop work
- * against either Neon or the old Project 2 host.
+ * Opens JDBC connections for the API. Every DAO calls {@link #open()} per request and
+ * {@link #close(Connection)} when done; there is no pool.
+ * Prefers the {@code DATABASE_URL} environment variable (Neon on Render). Falls back to
+ * {@code local/db.txt} for laptop work against either Neon or the old Project 2 host.
  */
 public final class Database {
+   /** Not created: every method is static. */
    private Database() {
    }
 
+   /**
+    * Opens a new connection from {@code DATABASE_URL}, or from {@code local/db.txt} when the
+    * variable is not set.
+    *
+    * @return an open connection the caller must close
+    * @throws Exception if neither source is configured or the database refuses the connection
+    */
    public static Connection open() throws Exception {
       String databaseUrl = System.getenv("DATABASE_URL");
       if (databaseUrl != null && !databaseUrl.isBlank()) {
@@ -26,6 +35,12 @@ public final class Database {
       return openFromLocalFile();
    }
 
+   /**
+    * Closes a connection and swallows any error, so cleanup in a {@code finally} block never
+    * hides the real failure.
+    *
+    * @param conn connection to close; null is ignored
+    */
    public static void close(Connection conn) {
       if (conn == null) {
          return;
@@ -38,6 +53,15 @@ public final class Database {
       }
    }
 
+   /**
+    * Connects from a {@code postgres://user:pass@host/db} URL (the form Neon and Render give) or
+    * a ready {@code jdbc:postgresql://} URL. Adds {@code sslmode=require} if the URL has no query.
+    *
+    * @param databaseUrl trimmed {@code DATABASE_URL} value
+    * @return an open connection
+    * @throws Exception if the URL has no user and password, uses another scheme, or the
+    *         connection fails
+    */
    private static Connection openFromDatabaseUrl(String databaseUrl) throws Exception {
       // Neon / Render often give postgres://user:pass@host/db?sslmode=require
       String jdbcUrl = databaseUrl;
@@ -71,6 +95,13 @@ public final class Database {
       throw new Exception("DATABASE_URL must be a postgres:// or jdbc:postgresql:// URL");
    }
 
+   /**
+    * Connects using {@code url=}, {@code user=}, and {@code password=} lines from
+    * {@code local/db.txt}. The URL defaults to the Project 2 TAMU host.
+    *
+    * @return an open connection
+    * @throws Exception if the file is missing, has no user or password, or the connection fails
+    */
    private static Connection openFromLocalFile() throws Exception {
       Map<String, String> values = readLocalDbFile();
       String url = values.getOrDefault(
@@ -87,6 +118,13 @@ public final class Database {
       return DriverManager.getConnection(url, user, password);
    }
 
+   /**
+    * Reads {@code key=value} lines from {@code local/db.txt}, trying the repo root and the
+    * two parent folders an IDE or {@code src/api} run might start in.
+    *
+    * @return every key and value found in the first file that opens
+    * @throws Exception if no candidate path can be read
+    */
    private static Map<String, String> readLocalDbFile() throws Exception {
       Map<String, String> values = new HashMap<String, String>();
       // Resolve from repo root when running locally; also try cwd for flexibility.

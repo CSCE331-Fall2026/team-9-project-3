@@ -9,21 +9,39 @@ import java.util.List;
 import pos.api.db.Database;
 
 /**
- * JDBC reads against menu_item. Same query shape as Project 2 MenuDao,
- * plus optional image_url for the customer menu.
+ * JDBC reads against {@code menu_item}. Same query shape as the Project 2 MenuDao,
+ * plus the optional {@code image_url} for the customer menu pictures.
  */
 public class MenuDao {
+   /** Columns every menu query reads. */
    private static final String SELECT_COLUMNS =
       "SELECT id, name, category, base_price, is_available, "
       + "calorie, protein, fat, carbohydrates, allergens, image_url FROM menu_item";
 
-   // Row 6 "Appetizer" in category "Category" is a Project 2 placeholder, not food anyone
-   // can order, so the menu leaves that category out. Old orders that point at it still work.
+   /** Creates the DAO. It keeps no connection; each call opens and closes its own. */
+   public MenuDao() {
+   }
+
+   /**
+    * Loads every item that is for sale, sorted by category then name. Row 6 "Appetizer" in
+    * category "Category" is a Project 2 placeholder, not food anyone can order, so that
+    * category is left out. Old orders that point at it still work.
+    *
+    * @return available menu items, possibly empty
+    * @throws RuntimeException if the database query fails
+    */
    public List<MenuItem> loadAvailable() {
       return queryList(SELECT_COLUMNS
          + " WHERE is_available = TRUE AND category <> 'Category' ORDER BY category, name");
    }
 
+   /**
+    * Runs a menu query and maps each row to a {@link MenuItem}.
+    *
+    * @param sql a fixed SELECT built from {@code SELECT_COLUMNS}; never browser input
+    * @return the mapped rows in query order
+    * @throws RuntimeException if the connection or query fails
+    */
    private List<MenuItem> queryList(String sql) {
       List<MenuItem> items = new ArrayList<MenuItem>();
       Connection conn = null;
@@ -57,7 +75,15 @@ public class MenuDao {
       return items;
    }
 
-   // getInt() turns SQL NULL into 0, which would read as "0 calories"; keep null instead.
+   /**
+    * Reads a nullable integer column. {@code getInt()} turns SQL NULL into 0, which would read
+    * as "0 calories", so this keeps null instead.
+    *
+    * @param rows result set positioned on a row
+    * @param column column name
+    * @return the value, or null if the column is SQL NULL
+    * @throws java.sql.SQLException if the column does not exist
+    */
    private static Integer nullableInt(ResultSet rows, String column) throws java.sql.SQLException {
       int value = rows.getInt(column);
       return rows.wasNull() ? null : Integer.valueOf(value);

@@ -1,8 +1,22 @@
+/**
+ * Public system status page at `/status`.
+ * @module pages/StatusPage
+ */
+
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import AppBar, { CASHIER_LINKS, MANAGER_LINKS } from '../components/AppBar'
 import { usePageTitle } from '../lib/usePageTitle'
 
+/**
+ * Shows whether the API and database are connected and lists the live menu. The free Render API
+ * sleeps when idle and can take up to a minute to wake, so it shows "Checking…" until the health
+ * check answers instead of "Not connected" right away. Signed-in employees also get their app bar
+ * and a link back home.
+ *
+ * @returns {JSX.Element} the page
+ */
 export default function StatusPage() {
   const { apiBase, user, logout } = useAuth()
   usePageTitle('Status · Panda Express')
@@ -13,6 +27,11 @@ export default function StatusPage() {
   useEffect(() => {
     let cancelled = false
 
+    /**
+     * Fetches `/api/health` and `/api/menu`, keeping each error separate.
+     *
+     * @returns {Promise<void>}
+     */
     async function load() {
       try {
         const healthRes = await fetch(`${apiBase}/api/health`)
@@ -56,26 +75,21 @@ export default function StatusPage() {
   const apiOk = health.status === 'ok' && health.database === 'connected'
   const homePath = user?.role === 'customer' ? '/menu' : user?.role === 'manager' ? '/manager' : '/cashier'
 
+  const links = user?.role === 'manager' ? MANAGER_LINKS : user?.role === 'cashier' ? CASHIER_LINKS : []
+
   return (
+    <>
+    {user ? <AppBar links={links} name={user.name} onSignOut={logout} /> : null}
     <main className="page">
-      <header className="header">
+      <header className="page-head">
         <p className="brand">Team 9 · Panda Express POS</p>
         <h1>System status</h1>
         <p className="lede">
-          React on Vercel talking to the Java API on Render, backed by Neon Postgres.
+          The web app, the Java API, and the Neon database.
         </p>
-        <div className="actions">
-          {user ? (
-            <>
-              <Link className="text-link" to={homePath}>
-                Open {user.role} home
-              </Link>
-              <button type="button" className="secondary" onClick={logout}>Sign out</button>
-            </>
-          ) : (
-            <Link className="text-link" to="/login">Employee sign in</Link>
-          )}
-        </div>
+        {!user ? <Link className="text-link" to="/login">Employee sign in</Link> : (
+          <p><Link className="text-link" to={homePath}>Back to {user.role} home</Link></p>
+        )}
       </header>
 
       <section className="status" aria-live="polite">
@@ -113,5 +127,6 @@ export default function StatusPage() {
         ) : null}
       </section>
     </main>
+    </>
   )
 }

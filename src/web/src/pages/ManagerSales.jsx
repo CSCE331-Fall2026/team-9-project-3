@@ -1,33 +1,51 @@
+/**
+ * Manager sales screen at `/manager/sales`.
+ * @module pages/ManagerSales
+ */
+
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import AppBar, { MANAGER_LINKS } from '../components/AppBar'
 import { usePageTitle } from '../lib/usePageTitle'
 import { useSalesSummary } from '../hooks/useSalesSummary'
 import { formatMoney } from '../lib/order'
-import { SALES_WINDOWS, timeAgo, windowLabel } from '../lib/sales'
+import { downloadSalesReport, periodLabel, SALES_WINDOWS, timeAgo, windowPhrase } from '../lib/sales'
 import '../components/menu.css'
 import '../components/sales.css'
 
-// Manager sales summary: order count and sales total for a chosen window, from the database.
+/**
+ * Shows order count, sales total, and average order for the chosen window (last 24 hours,
+ * 7 days, 30 days, or all history including Project 2), then a table per day (per month for
+ * all history) and the most recent orders. The numbers come from the
+ * database. Download report saves the same data as a CSV file.
+ *
+ * @returns {JSX.Element} the page
+ */
 export default function ManagerSales() {
-  const { token, logout } = useAuth()
+  const { token, user, logout } = useAuth()
   usePageTitle('Sales · Panda Express')
   const [days, setDays] = useState(1)
   const { summary, loading, error, refresh } = useSalesSummary(days, token)
 
   return (
+    <>
+    <AppBar links={MANAGER_LINKS} name={user?.name} onSignOut={logout} />
     <main className="page sales-page">
-      <header className="header">
-        <p className="brand">Team 9 · Panda Express POS</p>
+      <header className="page-head">
         <h1>Sales summary</h1>
-        <p className="lede">How the store is doing. Pick a time window to see orders and sales.</p>
+        <p className="lede">How the store is doing. Pick a time window, then download the report.</p>
         <div className="actions">
-          <Link className="text-link" to="/manager">Manager home</Link>
-          <Link className="text-link" to="/manager/inventory">Inventory</Link>
           <button type="button" className="secondary" disabled={loading} onClick={refresh}>
             Refresh
           </button>
-          <button type="button" className="secondary" onClick={logout}>Sign out</button>
+          <button
+            type="button"
+            className="secondary"
+            disabled={loading || !summary}
+            onClick={() => downloadSalesReport(summary)}
+          >
+            Download report
+          </button>
         </div>
       </header>
 
@@ -54,7 +72,7 @@ export default function ManagerSales() {
             <div className="sales-stats">
               <div className="sales-stat">
                 <span className="sales-stat__label">Orders</span>
-                <span className="sales-stat__value">{summary.orderCount}</span>
+                <span className="sales-stat__value">{summary.orderCount.toLocaleString()}</span>
               </div>
               <div className="sales-stat">
                 <span className="sales-stat__label">Sales total</span>
@@ -66,14 +84,41 @@ export default function ManagerSales() {
               </div>
             </div>
 
+            {(summary.daily || []).length > 0 ? (
+            <>
+            <h2 className="sales-heading">Orders by {periodLabel(summary.days).toLowerCase()}</h2>
+              <div className="inventory-table-scroll">
+                <table className="inventory-table">
+                  <caption>Orders and sales by {periodLabel(summary.days).toLowerCase()} {windowPhrase(summary.days)}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">{periodLabel(summary.days)}</th>
+                      <th scope="col">Orders</th>
+                      <th scope="col">Sales</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {summary.daily.map((day) => (
+                      <tr key={day.day}>
+                        <th scope="row">{day.day}</th>
+                        <td>{day.orderCount.toLocaleString()}</td>
+                        <td>{formatMoney(day.salesTotal)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+            ) : null}
+
             <h2 className="sales-heading">Most recent orders</h2>
             {summary.recentOrders.length === 0 ? (
-              <p role="status">No orders in the {windowLabel(summary.days).toLowerCase()}.</p>
+              <p role="status">No orders {windowPhrase(summary.days)}.</p>
             ) : (
               <div className="inventory-table-scroll">
                 <table className="inventory-table">
                   <caption>
-                    Latest {summary.recentOrders.length} orders in the {windowLabel(summary.days).toLowerCase()}
+                    Latest {summary.recentOrders.length} orders {windowPhrase(summary.days)}
                   </caption>
                   <thead>
                     <tr>
@@ -102,5 +147,6 @@ export default function ManagerSales() {
         ) : null}
       </section>
     </main>
+    </>
   )
 }

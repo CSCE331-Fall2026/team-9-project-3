@@ -1,3 +1,10 @@
+/**
+ * Top of the React app: the providers and the route table. Every screen except
+ * `/login`, `/customer/login`, and `/status` sits behind {@link ProtectedRoute} with the roles
+ * that may open it.
+ * @module App
+ */
+
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { GoogleOAuthProvider } from '@react-oauth/google'
 import { AuthProvider } from './auth/AuthContext'
@@ -10,10 +17,20 @@ import RoleHome from './pages/RoleHome'
 import ManagerInventory from './pages/ManagerInventory'
 import ManagerSales from './pages/ManagerSales'
 import StatusPage from './pages/StatusPage'
+import TranslateBar from './components/TranslateBar'
 import './App.css'
 
+/**
+ * Google OAuth web client id from `VITE_GOOGLE_CLIENT_ID`; an empty string disables Google sign-in.
+ */
 const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
 
+/**
+ * Maps each URL to its page and the roles allowed to open it. `/` and any unknown path
+ * redirect to `/login`.
+ *
+ * @returns {JSX.Element} the route table
+ */
 function AppRoutes() {
   return (
     <Routes>
@@ -79,11 +96,18 @@ function AppRoutes() {
   )
 }
 
+/**
+ * Root component. Wraps the routes in the Google sign-in provider, the session provider
+ * ({@link AuthProvider}), and the router, and shows the translate bar on every page.
+ *
+ * @returns {JSX.Element} the whole app
+ */
 export default function App() {
   return (
     <GoogleOAuthProvider clientId={googleClientId}>
       <AuthProvider>
         <BrowserRouter>
+          <TranslateBar />
           <AppRoutes />
         </BrowserRouter>
       </AuthProvider>

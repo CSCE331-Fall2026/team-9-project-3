@@ -131,6 +131,7 @@
     <nav aria-label="On this page">
       <ul>
         <li><a href="#links">Live links</a></li>
+        <li><a href="#code-docs">Code documentation</a></li>
         <li><a href="#demo">Demo path</a></li>
         <li><a href="#roles">What each role can do</a></li>
         <li><a href="#api">API</a></li>
@@ -153,6 +154,41 @@
       after a quiet period can take up to a minute. Open <a href="https://team-9-project-3-src.vercel.app/status">/status</a>
       first and wait for <strong>Connected</strong> before a demo.
     </p>
+
+    <h2 id="code-docs">Code documentation</h2>
+    <p>
+      Generated from the doc comments in the source. Every file, class, and function has a
+      description, its parameters, and what it returns.
+    </p>
+    <ul>
+      <li>
+        <a href="api/index.html">Java API reference</a> (JavaDoc for <code>src/api</code>, private helpers included).
+        Class pages, for example:
+        <a href="api/pos/api/App.html">App</a> (every HTTP route),
+        <a href="api/pos/api/auth/AuthService.html">AuthService</a>,
+        <a href="api/pos/api/auth/SessionTokens.html">SessionTokens</a>,
+        <a href="api/pos/api/cart/SharedCartDao.html">SharedCartDao</a>,
+        <a href="api/pos/api/order/OrderDao.html">OrderDao</a>,
+        <a href="api/pos/api/order/TicketDao.html">TicketDao</a>.
+        Also the <a href="api/allclasses-index.html">list of all classes</a> and the
+        <a href="api/index-all.html">index of every method</a>.
+      </li>
+      <li>
+        <a href="web/index.html">React web app reference</a> (JSDoc for <code>src/web/src</code>): pages,
+        components, hooks, API calls, and helper functions. Function entries, for example:
+        <a href="web/index.html#useauth">useAuth</a>,
+        <a href="web/index.html#protectedroute">ProtectedRoute</a>,
+        <a href="web/index.html#usesharedcartitems">useSharedCartItems</a>,
+        <a href="web/index.html#mealstatus">mealStatus</a> (meal building rules),
+        <a href="web/index.html#toorderpayload">toOrderPayload</a>.
+      </li>
+    </ul>
+    <p>To rebuild both after changing a doc comment, run from the repo root:</p>
+<pre><code>(cd src/api &amp;&amp; ./mvnw -q -DskipTests package)
+javadoc -private -notimestamp -Xdoclint:none -d docs/api -sourcepath src/api/src/main/java \
+  -subpackages pos.api -cp "$(find ~/.m2/repository -name '*.jar' | tr '\n' ':')"
+npx documentation@14.0.3 build 'src/web/src/**/*.{js,jsx}' -f html -o docs/web \
+  --project-name="Team 9 POS web app" --project-version="Sprint 3"</code></pre>
 
     <h2 id="demo">Sprint 3 demo path</h2>
     <p>You need two customer Google accounts and one cashier account (an email listed in the <code>employee</code> table).</p>
@@ -181,8 +217,14 @@
     </ul>
     <h3>Manager (listed in the <code>employee</code> table)</h3>
     <ul>
-      <li>View current inventory with reorder levels.</li>
-      <li>View the sales summary for the last 24 hours, 7 days, or 30 days.</li>
+      <li>View current inventory with reorder levels, filtered by pantry, freezer, or refrigerator. Every saved order subtracts its recipe from stock.</li>
+      <li>View the sales summary for the last 24 hours, 7 days, 30 days, or all order history (including the 91,500 Project 2 orders, by month), and download it as a CSV report.</li>
+    </ul>
+
+    <h3>Every screen</h3>
+    <ul>
+      <li>A Google Translate control at the top translates the whole interface, including both sign-in pages, and keeps the language when you move between screens.</li>
+      <li>The customer menu works on a phone: the layout stacks to one column.</li>
     </ul>
 
     <h2 id="api">API</h2>
@@ -207,7 +249,7 @@
           <tr><td><code>GET /api/cashier/tickets</code></td><td>Cashier</td><td>The 20 newest pickup orders. A placed shared cart is one group ticket with each line, who added it, and its price.</td></tr>
           <tr><td><code>GET /api/manager/home</code></td><td>Manager</td><td>Manager home check.</td></tr>
           <tr><td><code>GET /api/manager/inventory</code></td><td>Manager</td><td>Inventory items with quantity on hand and reorder level.</td></tr>
-          <tr><td><code>GET /api/manager/sales-summary?days=1|7|30</code></td><td>Manager</td><td>Order count, sales total, average order, and the latest orders in that window.</td></tr>
+          <tr><td><code>GET /api/manager/sales-summary?days=0|1|7|30</code></td><td>Manager</td><td>Order count, sales total, average order, totals by day, and the latest orders in that window. <code>days=0</code> is all order history, including Project 2, totaled by month.</td></tr>
           <tr><td><code>POST /api/customer/orders</code></td><td>Customer</td><td>Places My cart as a personal pickup order.</td></tr>
           <tr><td><code>POST /api/shared-carts</code></td><td>Customer</td><td>Creates a shared cart and returns its join code.</td></tr>
           <tr><td><code>GET /api/shared-carts/mine</code></td><td>Customer</td><td>The open shared cart this customer hosts, or <code>null</code>.</td></tr>
@@ -235,7 +277,10 @@ psql "$DATABASE_URL" -f db/seed-inventory.sql
 psql "$DATABASE_URL" -f db/menu-images.sql
 psql "$DATABASE_URL" -f db/migrations/001-customer-google-subject.sql
 psql "$DATABASE_URL" -f db/shared-cart.sql
-psql "$DATABASE_URL" -f db/employee.sql</code></pre>
+psql "$DATABASE_URL" -f db/employee.sql
+psql "$DATABASE_URL" -f db/seed-recipes.sql
+psql "$DATABASE_URL" -f db/migrations/002-project2-order-history.sql
+psql "$DATABASE_URL" -f db/seed-order-history.sql</code></pre>
     <ul>
       <li><code>shared_cart</code>: one row per shared cart, with its join code, host, status (<code>open</code>, <code>placed</code>, or <code>closed</code>), and the pickup order it became (<code>order_id</code>).</li>
       <li><code>shared_cart_meal</code> and <code>shared_cart_meal_item</code>: meals in a shared cart and the sides and entrees inside them.</li>

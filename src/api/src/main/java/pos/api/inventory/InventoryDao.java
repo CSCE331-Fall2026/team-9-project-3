@@ -10,8 +10,20 @@ import java.util.Map;
 
 import pos.api.db.Database;
 
-/** Read-only inventory queries against the configured live database. */
+/** Read-only inventory queries for the manager inventory screen. */
 public class InventoryDao {
+   /** Creates the DAO. It holds no state; each call opens its own connection. */
+   public InventoryDao() {
+   }
+
+   /**
+    * Loads every inventory row, sorted by store, then name, then id.
+    *
+    * @return one map per row with {@code id}, {@code storeId}, {@code name},
+    *         {@code storageLocation}, {@code unitOfMeasure}, {@code qtyOnHand}, and
+    *         {@code reorderThreshold}, ready to send as JSON
+    * @throws Exception if the database cannot be reached or the query fails
+    */
    public List<Map<String, Object>> loadAll() throws Exception {
       String sql = "SELECT id, store_id, name, storage_location, unit_of_measure, "
          + "qty_on_hand, reorder_threshold FROM inventory_item ORDER BY store_id, name, id";

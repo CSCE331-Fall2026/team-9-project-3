@@ -18,28 +18,47 @@ import pos.api.order.OrderLine;
  * The host places one later, and that writes a single pickup order.
  */
 public class SharedCartDao {
+   /** Status of a cart that friends can still add to. */
    public static final String STATUS_OPEN = "open";
+   /** Status of a cart the host closed without placing it. */
    public static final String STATUS_CLOSED = "closed";
+   /** Status of a cart while the host's checkout is saving the order; no new items are taken. */
+   public static final String STATUS_PLACING = "placing";
+   /** Status of a cart that became a pickup order. */
    public static final String STATUS_PLACED = "placed";
 
-   // No 0/O or 1/I/L, so a code read out loud or typed from a phone is hard to get wrong.
+   /**
+    * Letters a join code is drawn from. No 0/O or 1/I/L, so a code read out loud or typed from a
+    * phone is hard to get wrong.
+    */
    private static final String CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+   /** Characters in a join code. */
    private static final int CODE_LENGTH = 6;
+   /** How many random codes to try before giving up. */
    private static final int MAX_CODE_TRIES = 10;
 
-   // The kinds of item that can go in a shared cart without a meal.
+   /** The kinds of item that can go in a shared cart without a meal. */
    private static final List<String> SOLD_ALONE = Arrays.asList("Side", "Appetizer", "Drink");
 
+   /** Cart columns plus the placed order's total, used by every cart lookup. */
    private static final String SELECT_COLUMNS =
       "SELECT sc.id, sc.join_code, sc.host_email, sc.host_name, sc.status, sc.created_at, "
       + "sc.order_id, o.total AS order_total "
       + "FROM shared_cart sc LEFT JOIN orders o ON o.id = sc.order_id";
 
+   /** Secure random source for join codes, so codes cannot be guessed from earlier ones. */
    private final Random random = new SecureRandom();
+
+   /** Creates the DAO. It keeps no connection; each call opens and closes its own. */
+   public SharedCartDao() {
+   }
 
    /**
     * Closes every open shared cart this customer hosts. The host does this on purpose.
     * Sign-out does not call it. Creating a fresh cart still closes the previous open one.
+    *
+    * @param hostEmail host's email, matched ignoring case
+    * @throws RuntimeException if the update fails
     */
    public void closeOpenByHost(String hostEmail) {
       Connection conn = null;
@@ -60,8 +79,12 @@ public class SharedCartDao {
    }
 
    /**
-    * The open shared cart this customer is hosting, or null if they have none.
-    * The host's page uses this after a refresh to find their cart again.
+    * Finds the open shared cart this customer is hosting. The host's page uses this after a
+    * refresh to find their cart again.
+    *
+    * @param hostEmail host's email, matched ignoring case
+    * @return the newest open cart for that host, or null if they have none
+    * @throws RuntimeException if the query fails
     */
    public SharedCart findOpenByHost(String hostEmail) {
       Connection conn = null;
@@ -89,8 +112,12 @@ public class SharedCartDao {
    }
 
    /**
-    * The open shared cart with this join code, or null if there is none (wrong or closed code).
-    * Codes are matched ignoring case and spaces, so "k7qm4p " finds "K7QM4P".
+    * Finds the open shared cart with this join code. Codes are matched ignoring case and
+    * surrounding spaces, so "k7qm4p " finds "K7QM4P".
+    *
+    * @param joinCode code typed by a friend; null returns null
+    * @return the open cart, or null for a wrong, closed, or placed code
+    * @throws RuntimeException if the query fails
     */
    public SharedCart findOpenByCode(String joinCode) {
       if (joinCode == null) {
@@ -120,9 +147,14 @@ public class SharedCartDao {
    }
 
    /**
-    * Open cart, or one whose group order was already placed. Closed and unknown codes are null.
-    * Friends keep polling this after the host places the order. Adding items still uses
+    * Finds a cart that is open, being placed, or whose group order was already placed. Friends
+    * keep polling this while and after the host places the order, so a poll that lands during
+    * checkout still finds the cart and they see the confirmation. Adding items still uses
     * {@link #findOpenByCode}.
+    *
+    * @param joinCode join code; null returns null
+    * @return the cart, or null for closed and unknown codes
+    * @throws RuntimeException if the query fails
     */
    public SharedCart findVisibleByCode(String joinCode) {
       if (joinCode == null) {
@@ -132,10 +164,11 @@ public class SharedCartDao {
       try {
          conn = Database.open();
          PreparedStatement stmt = conn.prepareStatement(
-            SELECT_COLUMNS + " WHERE sc.join_code = ? AND sc.status IN (?, ?)");
+            SELECT_COLUMNS + " WHERE sc.join_code = ? AND sc.status IN (?, ?, ?)");
          stmt.setString(1, joinCode.trim().toUpperCase());
          stmt.setString(2, STATUS_OPEN);
-         stmt.setString(3, STATUS_PLACED);
+         stmt.setString(3, STATUS_PLACING);
+         stmt.setString(4, STATUS_PLACED);
          ResultSet rows = stmt.executeQuery();
 
          SharedCart found = null;
@@ -153,10 +186,19 @@ public class SharedCartDao {
    }
 
    /**
-    * Adds a menu item to a cart. Adding the same item again by the same person bumps the
-    * quantity instead of making a second line. Returns false if the item is not on the menu
-    * or is not available. Throws IllegalArgumentException (with a message for the customer) for
-    * a size, an entree, or anything else that cannot be added on its own.
+    * Adds a side, appetizer, or drink to a cart. Adding the same item again by the same person
+    * bumps the quantity instead of making a second line; a unique index makes this safe when two
+    * taps arrive at once.
+    *
+    * @param cartId cart to add to
+    * @param menuItemId item to add
+    * @param email email of the person adding it
+    * @param name name shown next to the line
+    * @return true if the line was added or its quantity went up; false if the item is not on the
+    *         menu or not available
+    * @throws IllegalArgumentException with a message for the customer for a size, an entree,
+    *         or any other item that cannot be added on its own
+    * @throws RuntimeException if the database write fails
     */
    public boolean addItem(int cartId, int menuItemId, String email, String name) {
       Connection conn = null;
@@ -210,10 +252,17 @@ public class SharedCartDao {
    }
 
    /**
-    * Adds one meal (a size plus its side and entrees) to a cart and returns the new meal id.
-    * The meal is checked against MealRules and every item must be on the menu and available.
-    * The meal and its items are saved together, so a refused meal leaves nothing behind.
-    * Throws IllegalArgumentException with a message for the customer if the meal is not allowed.
+    * Adds one meal (a size plus its side and entrees) to a cart. The meal is checked with
+    * {@link MealRules} and every item must be on the menu and available. The meal and its items are
+    * saved in one transaction, so a refused meal leaves nothing behind.
+    *
+    * @param cartId cart to add to
+    * @param meal chosen size, sides, and entrees
+    * @param email email of the person adding it
+    * @param name name shown next to the meal
+    * @return the new {@code shared_cart_meal.id}
+    * @throws IllegalArgumentException with a message for the customer if the meal is not allowed
+    * @throws RuntimeException if the database write fails
     */
    public int addMeal(int cartId, MealSelection meal, String email, String name) {
       Connection conn = null;
@@ -237,6 +286,18 @@ public class SharedCartDao {
       }
    }
 
+   /**
+    * Validates a meal and inserts it and its side and entree rows on an open transaction.
+    *
+    * @param conn connection with auto-commit off; the caller commits or rolls back
+    * @param cartId cart to add to
+    * @param meal chosen size, sides, and entrees
+    * @param email email of the person adding it
+    * @param name name of the person adding it
+    * @return the new meal id
+    * @throws IllegalArgumentException if the size, a side, or an entree is wrong or unavailable
+    * @throws Exception if a statement fails
+    */
    private int saveMeal(Connection conn, int cartId, MealSelection meal, String email, String name)
       throws Exception {
       MenuRow size = findAvailable(conn, meal.getSizeId());
@@ -281,6 +342,15 @@ public class SharedCartDao {
       return mealId;
    }
 
+   /**
+    * Inserts one side or entree row for a meal using a prepared insert.
+    *
+    * @param insertItem prepared {@code shared_cart_meal_item} insert
+    * @param mealId meal the item belongs to
+    * @param menuItemId side or entree id
+    * @param slot {@code "side"} or {@code "entree"}
+    * @throws Exception if the insert fails
+    */
    private void addMealItem(PreparedStatement insertItem, int mealId, int menuItemId, String slot)
       throws Exception {
       insertItem.setInt(1, mealId);
@@ -289,7 +359,15 @@ public class SharedCartDao {
       insertItem.executeUpdate();
    }
 
-   // An item that is on the menu and available, or an IllegalArgumentException.
+   /**
+    * Loads the name and category of an item that is on the menu and available.
+    *
+    * @param conn open connection
+    * @param menuItemId item to look up
+    * @return the item's name and category
+    * @throws IllegalArgumentException if the item does not exist or is not available
+    * @throws Exception if the query fails
+    */
    private MenuRow findAvailable(Connection conn, int menuItemId) throws Exception {
       PreparedStatement stmt = conn.prepareStatement(
          "SELECT name, category FROM menu_item WHERE id = ? AND is_available = TRUE");
@@ -307,10 +385,19 @@ public class SharedCartDao {
       return found;
    }
 
+   /** Name and category of a menu item, used while checking what can go in a cart. */
    private static final class MenuRow {
+      /** Menu item name. */
       final String name;
+      /** Menu item category. */
       final String category;
 
+      /**
+       * Creates the row.
+       *
+       * @param name menu item name
+       * @param category menu item category
+       */
       MenuRow(String name, String category) {
          this.name = name;
          this.category = category;
@@ -319,21 +406,166 @@ public class SharedCartDao {
 
    /**
     * Removes a meal from a cart, but only if this person added it. Its sides and entrees go
-    * with it. Returns false if there is no such meal in this cart or it is someone else's.
+    * with it through the foreign key cascade.
+    *
+    * @param cartId cart the meal is in
+    * @param mealId meal to remove
+    * @param email email of the person asking; must match who added the meal
+    * @return true if a meal was removed; false if there is no such meal in this cart or it is
+    *         someone else's
+    * @throws RuntimeException if the delete fails
     */
    public boolean removeMeal(int cartId, int mealId, String email) {
       return deleteOwnLine("shared_cart_meal", cartId, mealId, email);
    }
 
    /**
-    * Removes a whole extra line (an app, a drink, a side on its own) from a cart, but only if
-    * this person added it. Returns false if there is no such line or it is someone else's.
+    * Removes a whole extra line (an appetizer, a drink, a side on its own) from a cart, but only
+    * if this person added it.
+    *
+    * @param cartId cart the line is in
+    * @param itemId line to remove
+    * @param email email of the person asking; must match who added the line
+    * @return true if a line was removed; false if there is no such line or it is someone else's
+    * @throws RuntimeException if the delete fails
     */
    public boolean removeItem(int cartId, int itemId, String email) {
       return deleteOwnLine("shared_cart_item", cartId, itemId, email);
    }
 
-   // table is one of the two fixed names above, never user input.
+   /**
+    * Sets the quantity on an extra line this person added.
+    *
+    * @param cartId cart the line is in
+    * @param itemId line to change
+    * @param email email of the person asking; must match who added the line
+    * @param quantity new quantity, from 1 to 99
+    * @return true if the line was updated; false when the line is missing or someone else added it
+    * @throws IllegalArgumentException if the quantity is outside 1 to 99
+    * @throws RuntimeException if the update fails
+    */
+   public boolean setItemQuantity(int cartId, int itemId, String email, int quantity) {
+      if (quantity < 1 || quantity > 99) {
+         throw new IllegalArgumentException("Quantity has to be from 1 to 99.");
+      }
+      Connection conn = null;
+      try {
+         conn = Database.open();
+         PreparedStatement stmt = conn.prepareStatement(
+            "UPDATE shared_cart_item SET quantity = ? WHERE id = ? AND shared_cart_id = ? "
+            + "AND LOWER(added_by_email) = LOWER(?)");
+         stmt.setInt(1, quantity);
+         stmt.setInt(2, itemId);
+         stmt.setInt(3, cartId);
+         stmt.setString(4, email);
+         int updated = stmt.executeUpdate();
+         stmt.close();
+         return updated > 0;
+      } catch (Exception e) {
+         throw new RuntimeException("Could not update that quantity: " + e.getMessage(), e);
+      } finally {
+         Database.close(conn);
+      }
+   }
+
+   /**
+    * Replaces the size, side, and entrees of a meal this person added. The new meal is checked
+    * the same way as a new one, and the swap happens in one transaction, so a refused meal leaves
+    * the old one in place.
+    *
+    * @param cartId cart the meal is in
+    * @param mealId meal to change
+    * @param meal new size, sides, and entrees
+    * @param email email of the person asking; must match who added the meal
+    * @return true if the meal was replaced; false when the meal is missing or someone else added it
+    * @throws IllegalArgumentException with a message for the customer if the new meal is not allowed
+    * @throws RuntimeException if the database write fails
+    */
+   public boolean replaceMeal(int cartId, int mealId, MealSelection meal, String email) {
+      Connection conn = null;
+      try {
+         conn = Database.open();
+         conn.setAutoCommit(false);
+         try {
+            PreparedStatement own = conn.prepareStatement(
+               "SELECT id FROM shared_cart_meal WHERE id = ? AND shared_cart_id = ? "
+               + "AND LOWER(added_by_email) = LOWER(?)");
+            own.setInt(1, mealId);
+            own.setInt(2, cartId);
+            own.setString(3, email);
+            ResultSet rows = own.executeQuery();
+            boolean found = rows.next();
+            rows.close();
+            own.close();
+            if (!found) {
+               conn.rollback();
+               return false;
+            }
+
+            MenuRow size = findAvailable(conn, meal.getSizeId());
+            MealRules.check(size.name, size.category,
+               meal.getSideIds().size(), meal.getEntreeIds().size());
+            for (Integer sideId : meal.getSideIds()) {
+               MenuRow side = findAvailable(conn, sideId.intValue());
+               if (!"Side".equals(side.category)) {
+                  throw new IllegalArgumentException(side.name + " is not a side.");
+               }
+            }
+            for (Integer entreeId : meal.getEntreeIds()) {
+               MenuRow entree = findAvailable(conn, entreeId.intValue());
+               if (!"Entree".equals(entree.category)) {
+                  throw new IllegalArgumentException(entree.name + " is not an entree.");
+               }
+            }
+
+            PreparedStatement clear = conn.prepareStatement(
+               "DELETE FROM shared_cart_meal_item WHERE meal_id = ?");
+            clear.setInt(1, mealId);
+            clear.executeUpdate();
+            clear.close();
+
+            PreparedStatement update = conn.prepareStatement(
+               "UPDATE shared_cart_meal SET size_item_id = ? WHERE id = ?");
+            update.setInt(1, meal.getSizeId());
+            update.setInt(2, mealId);
+            update.executeUpdate();
+            update.close();
+
+            PreparedStatement insertItem = conn.prepareStatement(
+               "INSERT INTO shared_cart_meal_item (meal_id, menu_item_id, slot) VALUES (?, ?, ?)");
+            for (Integer sideId : meal.getSideIds()) {
+               addMealItem(insertItem, mealId, sideId.intValue(), "side");
+            }
+            for (Integer entreeId : meal.getEntreeIds()) {
+               addMealItem(insertItem, mealId, entreeId.intValue(), "entree");
+            }
+            insertItem.close();
+            conn.commit();
+            return true;
+         } catch (Exception e) {
+            conn.rollback();
+            throw e;
+         }
+      } catch (IllegalArgumentException e) {
+         throw e;
+      } catch (Exception e) {
+         throw new RuntimeException("Could not update that meal: " + e.getMessage(), e);
+      } finally {
+         Database.close(conn);
+      }
+   }
+
+   /**
+    * Deletes one line from a cart table if the given person added it.
+    *
+    * @param table {@code "shared_cart_meal"} or {@code "shared_cart_item"}; always a fixed name from
+    *        this class, never user input
+    * @param cartId cart the line is in
+    * @param lineId row id to delete
+    * @param email email that must match {@code added_by_email}
+    * @return true if a row was deleted
+    * @throws RuntimeException if the delete fails
+    */
    private boolean deleteOwnLine(String table, int cartId, int lineId, String email) {
       Connection conn = null;
       try {
@@ -355,8 +587,12 @@ public class SharedCartDao {
    }
 
    /**
-    * Every meal in a cart, oldest first, with its sides and entrees and its price.
-    * The price is the size price plus any premium entree upcharge (MealRules.price).
+    * Loads every meal in a cart, oldest first, with its sides and entrees and its price.
+    * The price is the size price plus any premium entree upcharge ({@link MealRules#price}).
+    *
+    * @param cartId cart to read
+    * @return the meals, possibly empty
+    * @throws RuntimeException if a query fails
     */
    public List<SharedCartMeal> loadMeals(int cartId) {
       List<SharedCartMeal> meals = new ArrayList<SharedCartMeal>();
@@ -364,7 +600,7 @@ public class SharedCartDao {
       try {
          conn = Database.open();
          PreparedStatement stmt = conn.prepareStatement(
-            "SELECT m.id, m.added_by_email, m.added_by_name, s.name AS size_name, "
+            "SELECT m.id, m.size_item_id, m.added_by_email, m.added_by_name, s.name AS size_name, "
             + "s.base_price AS size_price FROM shared_cart_meal m "
             + "JOIN menu_item s ON s.id = m.size_item_id "
             + "WHERE m.shared_cart_id = ? ORDER BY m.id");
@@ -372,9 +608,9 @@ public class SharedCartDao {
          ResultSet rows = stmt.executeQuery();
          List<MealHead> heads = new ArrayList<MealHead>();
          while (rows.next()) {
-            heads.add(new MealHead(rows.getInt("id"), rows.getString("size_name"),
-               rows.getDouble("size_price"), rows.getString("added_by_email"),
-               rows.getString("added_by_name")));
+            heads.add(new MealHead(rows.getInt("id"), rows.getInt("size_item_id"),
+               rows.getString("size_name"), rows.getDouble("size_price"),
+               rows.getString("added_by_email"), rows.getString("added_by_name")));
          }
          rows.close();
          stmt.close();
@@ -390,15 +626,34 @@ public class SharedCartDao {
       }
    }
 
+   /** The size and owner of one meal, read before its sides and entrees are loaded. */
    private static final class MealHead {
+      /** Meal id. */
       final int id;
+      /** Size menu item id. */
+      final int sizeId;
+      /** Size name. */
       final String sizeName;
+      /** Size base price. */
       final double sizePrice;
+      /** Email of the person who added the meal. */
       final String email;
+      /** Name of the person who added the meal. */
       final String name;
 
-      MealHead(int id, String sizeName, double sizePrice, String email, String name) {
+      /**
+       * Creates the head row.
+       *
+       * @param id meal id
+       * @param sizeId size menu item id
+       * @param sizeName size name
+       * @param sizePrice size base price
+       * @param email email of the person who added the meal
+       * @param name name of the person who added the meal
+       */
+      MealHead(int id, int sizeId, String sizeName, double sizePrice, String email, String name) {
          this.id = id;
+         this.sizeId = sizeId;
          this.sizeName = sizeName;
          this.sizePrice = sizePrice;
          this.email = email;
@@ -406,33 +661,48 @@ public class SharedCartDao {
       }
    }
 
-   // One meal's sides and entrees, then its price.
+   /**
+    * Loads one meal's sides and entrees, then works out its price.
+    *
+    * @param conn open connection
+    * @param head the meal's size and owner
+    * @return the full meal
+    * @throws Exception if the query fails
+    */
    private SharedCartMeal loadMeal(Connection conn, MealHead head) throws Exception {
       PreparedStatement stmt = conn.prepareStatement(
-         "SELECT i.slot, x.name, x.base_price FROM shared_cart_meal_item i "
+         "SELECT i.slot, i.menu_item_id, x.name, x.base_price FROM shared_cart_meal_item i "
          + "JOIN menu_item x ON x.id = i.menu_item_id WHERE i.meal_id = ? ORDER BY i.id");
       stmt.setInt(1, head.id);
       ResultSet rows = stmt.executeQuery();
       List<String> sides = new ArrayList<String>();
+      List<Integer> sideIds = new ArrayList<Integer>();
       List<String> entrees = new ArrayList<String>();
+      List<Integer> entreeIds = new ArrayList<Integer>();
       List<Double> entreePrices = new ArrayList<Double>();
       while (rows.next()) {
          if ("side".equals(rows.getString("slot"))) {
             sides.add(rows.getString("name"));
+            sideIds.add(Integer.valueOf(rows.getInt("menu_item_id")));
          } else {
             entrees.add(rows.getString("name"));
+            entreeIds.add(Integer.valueOf(rows.getInt("menu_item_id")));
             entreePrices.add(Double.valueOf(rows.getDouble("base_price")));
          }
       }
       rows.close();
       stmt.close();
-      return new SharedCartMeal(head.id, head.sizeName, sides, entrees,
-         MealRules.price(head.sizePrice, entreePrices), head.email, head.name);
+      return new SharedCartMeal(head.id, head.sizeId, head.sizeName, sides, sideIds, entrees,
+         entreeIds, MealRules.price(head.sizePrice, entreePrices), head.email, head.name);
    }
 
    /**
-    * The running subtotal before tax: every meal's price plus quantity times price for each
-    * extra item. Rounded to cents so a long cart does not drift.
+    * Works out the running subtotal before tax: every meal's price plus quantity times price for
+    * each extra line. Rounded to cents so a long cart does not drift.
+    *
+    * @param items extra lines in the cart
+    * @param meals meals in the cart
+    * @return subtotal in dollars, rounded to cents
     */
    public static double subtotal(List<SharedCartItem> items, List<SharedCartMeal> meals) {
       double total = 0;
@@ -446,7 +716,11 @@ public class SharedCartDao {
    }
 
    /**
-    * Every line in a cart, oldest first, with the item's name and current price.
+    * Loads every extra line in a cart, oldest first, with the item's name and current price.
+    *
+    * @param cartId cart to read
+    * @return the lines, possibly empty
+    * @throws RuntimeException if the query fails
     */
    public List<SharedCartItem> loadItems(int cartId) {
       List<SharedCartItem> items = new ArrayList<SharedCartItem>();
@@ -482,6 +756,11 @@ public class SharedCartDao {
 
    /**
     * Creates a new open shared cart with a join code no other cart is using.
+    *
+    * @param hostEmail email of the customer creating it
+    * @param hostName name shown to friends
+    * @return the new cart, including its join code
+    * @throws RuntimeException if no free code is found or the insert fails
     */
    public SharedCart create(String hostEmail, String hostName) {
       Connection conn = null;
@@ -512,14 +791,24 @@ public class SharedCartDao {
    }
 
    /**
-    * Takes the open cart so a second tap cannot start another order.
-    * Returns false when it is no longer open.
+    * Moves the cart from open to placing, so a second tap cannot start another order and
+    * friends cannot add while it is being placed.
+    *
+    * @param cartId cart to place
+    * @return true if this call took the cart; false when it is no longer open
     */
    public boolean beginCheckout(int cartId) {
-      return setStatus(cartId, STATUS_OPEN, "placing");
+      return setStatus(cartId, STATUS_OPEN, STATUS_PLACING);
    }
 
-   /** Attaches the pickup order and stops new items. Friends still load this cart. */
+   /**
+    * Records the pickup order on the cart and sets it to placed. Friends still load this cart
+    * and see the order number.
+    *
+    * @param cartId cart that was placed
+    * @param orderId pickup order that was saved
+    * @throws RuntimeException if the update fails
+    */
    public void markPlaced(int cartId, int orderId) {
       Connection conn = null;
       try {
@@ -529,7 +818,7 @@ public class SharedCartDao {
          stmt.setString(1, STATUS_PLACED);
          stmt.setInt(2, orderId);
          stmt.setInt(3, cartId);
-         stmt.setString(4, "placing");
+         stmt.setString(4, STATUS_PLACING);
          stmt.executeUpdate();
          stmt.close();
       } catch (Exception e) {
@@ -539,11 +828,24 @@ public class SharedCartDao {
       }
    }
 
-   /** Puts the cart back to open when saving the order failed. */
+   /**
+    * Puts the cart back to open when saving the order failed, so the host can try again.
+    *
+    * @param cartId cart whose checkout failed
+    */
    public void reopenCheckout(int cartId) {
-      setStatus(cartId, "placing", STATUS_OPEN);
+      setStatus(cartId, STATUS_PLACING, STATUS_OPEN);
    }
 
+   /**
+    * Changes a cart's status only if it is currently in the expected state.
+    *
+    * @param cartId cart to change
+    * @param from status the cart must have now
+    * @param to new status
+    * @return true if the row changed
+    * @throws RuntimeException if the update fails
+    */
    private boolean setStatus(int cartId, String from, String to) {
       Connection conn = null;
       try {
@@ -563,7 +865,14 @@ public class SharedCartDao {
       }
    }
 
-   /** Meals in this cart, in the shape the personal pickup order already prices. */
+   /**
+    * Loads the meals in a cart as size, side, and entree ids, the shape {@code OrderDao}
+    * already prices for a personal pickup order.
+    *
+    * @param cartId cart being placed
+    * @return one selection per meal, oldest first
+    * @throws RuntimeException if a query fails
+    */
    public List<MealSelection> loadMealSelections(int cartId) {
       List<MealSelection> meals = new ArrayList<MealSelection>();
       Connection conn = null;
@@ -602,7 +911,14 @@ public class SharedCartDao {
       }
    }
 
-   /** Extra lines (apps, drinks, a side on its own) for the pickup order. */
+   /**
+    * Loads the extra lines (appetizers, drinks, a side on its own) as order lines for the
+    * pickup order.
+    *
+    * @param cartId cart being placed
+    * @return one line per extra with its quantity, oldest first
+    * @throws RuntimeException if the query fails
+    */
    public List<OrderLine> loadExtraLines(int cartId) {
       List<OrderLine> lines = new ArrayList<OrderLine>();
       Connection conn = null;
@@ -626,7 +942,12 @@ public class SharedCartDao {
    }
 
    /**
-    * A random code like "K7QM4P". Static so it can be checked without a database.
+    * Makes a random 6 character code like "K7QM4P". The alphabet leaves out 0, O, 1, I, and L
+    * so a code read out loud or typed on a phone is hard to get wrong. Static so it can be tested
+    * without a database.
+    *
+    * @param random source of randomness ({@link SecureRandom} in production)
+    * @return a new code; it may already be in use, see {@code unusedJoinCode}
     */
    public static String newJoinCode(Random random) {
       StringBuilder code = new StringBuilder();
@@ -636,8 +957,14 @@ public class SharedCartDao {
       return code.toString();
    }
 
-   // Picks codes until one is free. With 31^6 (about 887 million) codes a repeat is very rare.
-   // join_code is also UNIQUE in the table, so two carts can never end up sharing one.
+   /**
+    * Picks codes until one is free. With 31^6 (about 887 million) codes a repeat is very rare,
+    * and {@code join_code} is UNIQUE in the table, so two carts can never share one.
+    *
+    * @param conn open connection
+    * @return a code no cart uses
+    * @throws Exception if 10 tries all hit used codes
+    */
    private String unusedJoinCode(Connection conn) throws Exception {
       for (int i = 0; i < MAX_CODE_TRIES; i++) {
          String code = newJoinCode(random);
@@ -648,6 +975,14 @@ public class SharedCartDao {
       throw new Exception("Could not find a free join code. Please try again.");
    }
 
+   /**
+    * Checks whether any cart, in any status, already uses a code.
+    *
+    * @param conn open connection
+    * @param code code to check
+    * @return true if the code is taken
+    * @throws Exception if the query fails
+    */
    private boolean codeExists(Connection conn, String code) throws Exception {
       PreparedStatement stmt =
          conn.prepareStatement("SELECT 1 FROM shared_cart WHERE join_code = ?");
@@ -659,6 +994,13 @@ public class SharedCartDao {
       return exists;
    }
 
+   /**
+    * Maps the current row of a {@code SELECT_COLUMNS} query to a {@link SharedCart}.
+    *
+    * @param rows result set positioned on a row
+    * @return the cart
+    * @throws Exception if a column is missing
+    */
    private SharedCart readRow(ResultSet rows) throws Exception {
       Object orderId = rows.getObject("order_id");
       Object orderTotal = rows.getObject("order_total");

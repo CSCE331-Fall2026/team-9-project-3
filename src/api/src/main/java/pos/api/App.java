@@ -32,9 +32,23 @@ import pos.api.order.SavedOrder;
 import pos.api.order.TicketDao;
 
 /**
- * Thin HTTP layer over Project 2 JDBC for Sprint 1 demos.
+ * Entry point and HTTP layer of the Team 9 POS API. Registers every Javalin route, checks the
+ * caller's session and role, reads the JSON body, calls the DAO that does the work, and replies with
+ * JSON. Errors come back as {@code {"error": "message"}} with status 400, 401, 403, 404, 500, or 503.
+ * SQL lives in the DAOs, never here.
  */
 public class App {
+   /** Not created: the API runs from the static {@link #main} method. */
+   private App() {
+   }
+
+   /**
+    * Starts the API. Builds the DAOs and the auth service, allows CORS from any origin (the web app
+    * is on another host), registers the routes, maps any {@link AuthException} to a 401, and listens
+    * on {@code PORT} (8080 by default).
+    *
+    * @param args ignored; configuration comes from environment variables
+    */
    public static void main(String[] args) {
       int port = readPort();
       MenuDao menuDao = new MenuDao();
@@ -83,8 +97,12 @@ public class App {
          ctx -> addSharedCartItem(ctx, authService, sharedCartDao));
       app.delete("/api/shared-carts/{code}/items/{id}",
          ctx -> removeSharedCartLine(ctx, authService, sharedCartDao, false));
+      app.patch("/api/shared-carts/{code}/items/{id}",
+         ctx -> updateSharedCartItem(ctx, authService, sharedCartDao));
       app.post("/api/shared-carts/{code}/meals",
          ctx -> addSharedCartMeal(ctx, authService, sharedCartDao));
+      app.put("/api/shared-carts/{code}/meals/{id}",
+         ctx -> updateSharedCartMeal(ctx, authService, sharedCartDao));
       app.delete("/api/shared-carts/{code}/meals/{id}",
          ctx -> removeSharedCartLine(ctx, authService, sharedCartDao, true));
       app.post("/api/shared-carts/{code}/checkout",
@@ -100,6 +118,12 @@ public class App {
       System.out.println("Team 9 API listening on port " + port);
    }
 
+   /**
+    * Builds the auth service from {@code GOOGLE_CLIENT_ID} and {@code SESSION_SECRET}. If the secret
+    * is missing it uses a random one for this process and prints a warning, so every token is lost on restart.
+    *
+    * @return the auth service used by every protected route
+    */
    private static AuthService buildAuthService() {
       String googleClientId = envOrEmpty("GOOGLE_CLIENT_ID");
       String sessionSecret = envOrEmpty("SESSION_SECRET");
@@ -113,6 +137,12 @@ public class App {
          new SessionTokens(sessionSecret));
    }
 
+   /**
+    * {@code GET /api/health}: reports whether the API is up and can open a database connection.
+    *
+    * @param ctx Javalin request and response; replies {@code {"status":"ok","database":"connected"}},
+    *        or 503 with {@code "database":"error"} and a message
+    */
    private static void health(Context ctx) {
       Map<String, Object> body = new HashMap<String, Object>();
       body.put("status", "ok");
@@ -131,6 +161,12 @@ public class App {
       }
    }
 
+   /**
+    * {@code GET /api/menu}: replies with every available menu item as a JSON list. Public.
+    *
+    * @param ctx Javalin request and response
+    * @param menuDao reads {@code menu_item}
+    */
    private static void menu(Context ctx, MenuDao menuDao) {
       try {
          List<MenuItem> items = menuDao.loadAvailable();
@@ -142,6 +178,14 @@ public class App {
       }
    }
 
+   /**
+    * {@code POST /api/auth/google} and {@code /api/auth/customer/google}: exchanges a Google ID
+    * token in the body ({@code {"idToken": "..."}}) for our session token.
+    *
+    * @param ctx Javalin request and response; 401 if Google or the employee list refuses the account
+    * @param authService does the verification and issues the token
+    * @param customer true for the customer route (any Google account), false for employees only
+    */
    private static void loginGoogle(Context ctx, AuthService authService, boolean customer) {
       try {
          Map<?, ?> body = ctx.bodyAsClass(Map.class);
@@ -159,6 +203,13 @@ public class App {
       }
    }
 
+   /**
+    * {@code GET /api/auth/me}: replies with the signed-in user so the web app can restore a session.
+    *
+    * @param ctx Javalin request and response
+    * @param authService checks the session token
+    * @throws AuthException if the token is missing or invalid (sent as 401)
+    */
    private static void me(Context ctx, AuthService authService) throws AuthException {
       Employee employee = authService.requireUser(ctx.header("Authorization"));
       Map<String, Object> body = new HashMap<String, Object>();
@@ -166,6 +217,15 @@ public class App {
       ctx.json(body);
    }
 
+   /**
+    * {@code GET /api/cashier/home} and {@code /api/manager/home}: confirms the caller has the
+    * role for that home screen and replies with a welcome message and the user.
+    *
+    * @param ctx Javalin request and response
+    * @param authService checks the session token
+    * @param requiredRole {@code "cashier"} or {@code "manager"}; any other employee role gets 403
+    * @throws AuthException if the caller is not a signed-in employee (sent as 401)
+    */
    private static void roleHome(Context ctx, AuthService authService, String requiredRole)
       throws AuthException {
       Employee employee = authService.requireEmployee(ctx.header("Authorization"));
@@ -183,18 +243,16 @@ public class App {
    }
 
    /**
-    * Order count and sales total for the last 1, 7, or 30 days, plus the latest orders.
-    * Example: GET /api/manager/sales-summary?days=7
-    * Reply: {"days": 7, "orderCount": 12, "salesTotal": 154.5, "averageOrder": 12.88,
-    *         "recentOrders": [{"id": 14, "orderType": "in-store", "status": "open",
-    *         "total": 10.5, "minutesAgo": 5}, ...]}
-    */
-   /**
-    * The latest pickup tickets for the cashier. A placed shared cart is one group ticket.
-    * Reply: [{"orderId": 12, "group": true, "customerName": "Amy", "joinCode": "K7QM4P",
-    *          "status": "placed", "minutesAgo": 3, "subtotal": 15.5,
-    *          "lines": [{"name": "Plate", "detail": "Chow Mein, Orange Chicken, ...",
-    *                     "quantity": 1, "price": 10.5, "addedBy": "Amy"}, ...]}, ...]
+    * {@code GET /api/cashier/tickets}: the latest pickup tickets for the cashier. A placed shared
+    * cart is one group ticket. Responses are not cached.
+    * Reply: {@code [{"orderId": 12, "group": true, "customerName": "Amy", "joinCode": "K7QM4P",
+    * "status": "placed", "minutesAgo": 3, "subtotal": 15.5, "lines": [{"name": "Plate",
+    * "detail": "Chow Mein, Orange Chicken, ...", "quantity": 1, "price": 10.5, "addedBy": "Amy"}]}]}
+    *
+    * @param ctx Javalin request and response
+    * @param authService checks the session token
+    * @param ticketDao builds the tickets
+    * @throws AuthException if the caller is not a signed-in employee (403 for a manager)
     */
    private static void tickets(Context ctx, AuthService authService, TicketDao ticketDao)
       throws AuthException {
@@ -213,6 +271,19 @@ public class App {
       }
    }
 
+   /**
+    * {@code GET /api/manager/sales-summary?days=0|1|7|30}: order count, sales total, average order,
+    * daily totals, and the latest orders in the window. {@code days=0} covers all order history,
+    * including Project 2, with monthly totals. {@code days} defaults to 1; any other value is a 400.
+    * Reply: {@code {"days": 7, "orderCount": 12, "salesTotal": 154.5, "averageOrder": 12.88,
+    * "recentOrders": [{"id": 14, "orderType": "in-store", "status": "open", "total": 10.5,
+    * "minutesAgo": 5}], "daily": [...]}}
+    *
+    * @param ctx Javalin request and response
+    * @param authService checks the session token
+    * @param salesSummaryDao runs the summary queries
+    * @throws AuthException if the caller is not a signed-in employee (403 for a cashier)
+    */
    private static void salesSummary(Context ctx, AuthService authService,
       SalesSummaryDao salesSummaryDao) throws AuthException {
       Employee employee = authService.requireEmployee(ctx.header("Authorization"));
@@ -224,8 +295,9 @@ public class App {
       String rawDays = ctx.queryParam("days");
       int days = 1;
       if (rawDays != null && !rawDays.isBlank()) {
-         if (!rawDays.equals("1") && !rawDays.equals("7") && !rawDays.equals("30")) {
-            ctx.status(400).json(Map.of("error", "days must be 1, 7, or 30."));
+         if (!rawDays.equals("0") && !rawDays.equals("1") && !rawDays.equals("7")
+            && !rawDays.equals("30")) {
+            ctx.status(400).json(Map.of("error", "days must be 0 (all history), 1, 7, or 30."));
             return;
          }
          days = Integer.parseInt(rawDays);
@@ -240,6 +312,15 @@ public class App {
       }
    }
 
+   /**
+    * {@code GET /api/manager/inventory}: every inventory row with quantity on hand and reorder level.
+    * Responses are not cached.
+    *
+    * @param ctx Javalin request and response
+    * @param authService checks the session token
+    * @param inventoryDao reads {@code inventory_item}
+    * @throws AuthException if the caller is not a signed-in employee (403 for a cashier)
+    */
    private static void inventory(Context ctx, AuthService authService, InventoryDao inventoryDao)
       throws AuthException {
       Employee employee = authService.requireEmployee(ctx.header("Authorization"));
@@ -258,10 +339,16 @@ public class App {
    }
 
    /**
-    * Saves a cashier order or personal pickup order.
-    * Body: {"meals":[{"sizeId":2,"sideIds":[20],"entreeIds":[8,14]}],
-    *        "items":[{"menuItemId":4,"quantity":1}]}
-    * Reply: {"orderId": 91501, "subtotal": 13.50, "lineCount": 5}
+    * {@code POST /api/orders} (cashier) and {@code /api/customer/orders} (customer pickup): saves
+    * an order. Prices come from the database, not the body.
+    * Body: {@code {"meals":[{"sizeId":2,"sideIds":[20],"entreeIds":[8,14]}], "items":[{"menuItemId":4,"quantity":1}]}}
+    * Reply (201): {@code {"orderId": 91501, "subtotal": 13.50, "lineCount": 5, "inventoryUpdated": true}}
+    *
+    * @param ctx Javalin request and response
+    * @param authService checks the session token
+    * @param orderDao saves the order
+    * @param pickup true for the customer pickup route, false for the cashier route
+    * @throws AuthException if the caller is not signed in, or a customer token has no Google subject
     */
    private static void createOrder(Context ctx, AuthService authService, OrderDao orderDao,
       boolean pickup) throws AuthException {
@@ -299,9 +386,14 @@ public class App {
    }
 
    /**
-    * Creates a fresh shared cart for the signed-in customer and returns its join code.
-    * Any open cart they already host is closed first so each create gets a new code.
-    * Reply: {"cart": {"id": 1, "joinCode": "K7QM4P", "hostName": "...", "status": "open", ...}}
+    * {@code POST /api/shared-carts}: creates a fresh shared cart for the signed-in customer and
+    * replies (201) with it and its join code. Any open cart they already host is closed first so each
+    * create gets a new code.
+    *
+    * @param ctx Javalin request and response
+    * @param authService checks the session token
+    * @param sharedCartDao shared cart reads and writes
+    * @throws AuthException if the caller is not signed in
     */
    private static void createSharedCart(Context ctx, AuthService authService,
       SharedCartDao sharedCartDao) throws AuthException {
@@ -324,8 +416,13 @@ public class App {
    }
 
    /**
-    * The signed-in customer's open shared cart, so it is still there after a refresh.
-    * Reply: {"cart": {...}} or {"cart": null} when they have not made one.
+    * {@code GET /api/shared-carts/mine}: the customer's open hosted cart, so it is still there
+    * after a refresh. Replies {@code {"cart": {...}}} or {@code {"cart": null}}.
+    *
+    * @param ctx Javalin request and response
+    * @param authService checks the session token
+    * @param sharedCartDao shared cart reads and writes
+    * @throws AuthException if the caller is not signed in
     */
    private static void mySharedCart(Context ctx, AuthService authService,
       SharedCartDao sharedCartDao) throws AuthException {
@@ -346,8 +443,13 @@ public class App {
    }
 
    /**
-    * Closes the customer's open hosted shared cart. The host does this on purpose.
-    * Sign-out does not call this route.
+    * {@code POST /api/shared-carts/close-mine}: closes the customer's open hosted cart and replies
+    * 204. The host does this on purpose; sign-out does not call this route.
+    *
+    * @param ctx Javalin request and response
+    * @param authService checks the session token
+    * @param sharedCartDao shared cart reads and writes
+    * @throws AuthException if the caller is not signed in
     */
    private static void closeMySharedCart(Context ctx, AuthService authService,
       SharedCartDao sharedCartDao) throws AuthException {
@@ -367,9 +469,14 @@ public class App {
    }
 
    /**
-    * A customer joins a shared cart with the code the host gave them.
-    * Body: {"joinCode": "K7QM4P"}
-    * Reply: {"cart": {...}, "items": [...]}, or 404 with an error for a wrong or closed code.
+    * {@code POST /api/shared-carts/join}: a customer joins with the code the host gave them.
+    * Body: {@code {"joinCode": "K7QM4P"}}. Replies like {@link #sendSharedCart}, or 404 for a wrong
+    * or closed code.
+    *
+    * @param ctx Javalin request and response
+    * @param authService checks the session token
+    * @param sharedCartDao shared cart reads and writes
+    * @throws AuthException if the caller is not signed in
     */
    private static void joinSharedCart(Context ctx, AuthService authService,
       SharedCartDao sharedCartDao) throws AuthException {
@@ -391,7 +498,13 @@ public class App {
    }
 
    /**
-    * The current cart and its items, for refreshing or polling. Same reply as joining.
+    * {@code GET /api/shared-carts/{code}}: the current cart, items, meals, and subtotal, for
+    * refreshing or polling. Same reply as joining; still works after the order is placed.
+    *
+    * @param ctx Javalin request and response
+    * @param authService checks the session token
+    * @param sharedCartDao shared cart reads and writes
+    * @throws AuthException if the caller is not signed in
     */
    private static void viewSharedCart(Context ctx, AuthService authService,
       SharedCartDao sharedCartDao) throws AuthException {
@@ -410,10 +523,14 @@ public class App {
    }
 
    /**
-    * Adds one of a menu item to the cart. Works for the host and for people who joined.
-    * Body: {"menuItemId": 24}
-    * Reply: the cart and its items, like joining. 404 for a wrong or closed code, 400 when the
-    * item is missing or not available.
+    * {@code POST /api/shared-carts/{code}/items}: adds one of a side, appetizer, or drink. Works for
+    * the host and for people who joined. Body: {@code {"menuItemId": 24}}. Replies with the cart; 404
+    * for a wrong or closed code, 400 when the item is missing, unavailable, or must be in a meal.
+    *
+    * @param ctx Javalin request and response
+    * @param authService checks the session token
+    * @param sharedCartDao shared cart reads and writes
+    * @throws AuthException if the caller is not signed in
     */
    private static void addSharedCartItem(Context ctx, AuthService authService,
       SharedCartDao sharedCartDao) throws AuthException {
@@ -456,10 +573,15 @@ public class App {
    }
 
    /**
-    * Adds one meal to the cart. Works for the host and for people who joined.
-    * Body: {"sizeId": 2, "sideIds": [20], "entreeIds": [8, 17]}
-    * Reply: the cart, items, meals and subtotal, like joining. 404 for a wrong or closed code,
-    * 400 when the meal breaks the rules (for example a third entree on a Plate).
+    * {@code POST /api/shared-carts/{code}/meals}: adds one meal. Works for the host and for people
+    * who joined. Body: {@code {"sizeId": 2, "sideIds": [20], "entreeIds": [8, 17]}}. Replies with the
+    * cart; 404 for a wrong or closed code, 400 when the meal breaks the rules (for example a third
+    * entree on a Plate).
+    *
+    * @param ctx Javalin request and response
+    * @param authService checks the session token
+    * @param sharedCartDao shared cart reads and writes
+    * @throws AuthException if the caller is not signed in
     */
    private static void addSharedCartMeal(Context ctx, AuthService authService,
       SharedCartDao sharedCartDao) throws AuthException {
@@ -488,9 +610,118 @@ public class App {
    }
 
    /**
-    * Removes a meal (or an extra item line) the signed-in customer added to the cart.
-    * Reply: the cart, items, meals and subtotal. 404 for a wrong or closed code, or when that
-    * line is not in this cart or was added by someone else.
+    * {@code PATCH /api/shared-carts/{code}/items/{id}}: changes the quantity of an extra line the
+    * signed-in customer added. Body: {@code {"quantity": 2}}, 1 to 99. Replies with the cart; 404
+    * when the line is missing or someone else added it, 400 for a bad quantity.
+    *
+    * @param ctx Javalin request and response
+    * @param authService checks the session token
+    * @param sharedCartDao shared cart reads and writes
+    * @throws AuthException if the caller is not signed in
+    */
+   private static void updateSharedCartItem(Context ctx, AuthService authService,
+      SharedCartDao sharedCartDao) throws AuthException {
+      Employee customer = requireCustomer(ctx, authService);
+      if (customer == null) {
+         return;
+      }
+      try {
+         SharedCart cart = sharedCartDao.findOpenByCode(ctx.pathParam("code"));
+         if (cart == null) {
+            sendSharedCart(ctx, sharedCartDao, null);
+            return;
+         }
+         int lineId = sharedLineId(ctx);
+         if (lineId < 0) {
+            return;
+         }
+         Map<?, ?> body = ctx.bodyAsClass(Map.class);
+         Object raw = body == null ? null : body.get("quantity");
+         if (!(raw instanceof Number)) {
+            sendError(ctx, 400, "Quantity has to be a number from 1 to 99.");
+            return;
+         }
+         boolean updated = sharedCartDao.setItemQuantity(cart.getId(), lineId,
+            customer.getEmail(), ((Number) raw).intValue());
+         if (!updated) {
+            sendError(ctx, 404, "That line is not in this cart, or someone else added it.");
+            return;
+         }
+         sendSharedCart(ctx, sharedCartDao, cart);
+      } catch (IllegalArgumentException e) {
+         sendError(ctx, 400, e.getMessage());
+      } catch (Exception e) {
+         sendError(ctx, 500, "Could not update that quantity. Please try again.");
+         System.err.println("Could not update a shared cart quantity: " + e.getMessage());
+      }
+   }
+
+   /**
+    * {@code PUT /api/shared-carts/{code}/meals/{id}}: replaces a meal the signed-in customer added.
+    * Body matches adding a meal. A meal that breaks the rules is refused with 400 and the old meal stays.
+    *
+    * @param ctx Javalin request and response
+    * @param authService checks the session token
+    * @param sharedCartDao shared cart reads and writes
+    * @throws AuthException if the caller is not signed in
+    */
+   private static void updateSharedCartMeal(Context ctx, AuthService authService,
+      SharedCartDao sharedCartDao) throws AuthException {
+      Employee customer = requireCustomer(ctx, authService);
+      if (customer == null) {
+         return;
+      }
+      try {
+         SharedCart cart = sharedCartDao.findOpenByCode(ctx.pathParam("code"));
+         if (cart == null) {
+            sendSharedCart(ctx, sharedCartDao, null);
+            return;
+         }
+         int lineId = sharedLineId(ctx);
+         if (lineId < 0) {
+            return;
+         }
+         Map<?, ?> body = ctx.bodyAsClass(Map.class);
+         boolean updated = sharedCartDao.replaceMeal(cart.getId(), lineId, readMeal(body),
+            customer.getEmail());
+         if (!updated) {
+            sendError(ctx, 404, "That meal is not in this cart, or someone else added it.");
+            return;
+         }
+         sendSharedCart(ctx, sharedCartDao, cart);
+      } catch (IllegalArgumentException e) {
+         sendError(ctx, 400, e.getMessage());
+      } catch (Exception e) {
+         sendError(ctx, 500, "Could not update that meal. Please try again.");
+         System.err.println("Could not update a shared cart meal: " + e.getMessage());
+      }
+   }
+
+   /**
+    * Reads the {@code {id}} path parameter as a line id, sending a 400 if it is not a number.
+    *
+    * @param ctx Javalin request and response
+    * @return the id, or -1 after a 400 was already sent
+    */
+   private static int sharedLineId(Context ctx) {
+      try {
+         return Integer.parseInt(ctx.pathParam("id"));
+      } catch (NumberFormatException e) {
+         sendError(ctx, 400, "That is not a valid line id.");
+         return -1;
+      }
+   }
+
+   /**
+    * {@code DELETE /api/shared-carts/{code}/meals/{id}} and {@code .../items/{id}}: removes a meal
+    * or an extra line the signed-in customer added. Replies with the cart; 404 for a wrong or closed
+    * code, or when that line is not in this cart or was added by someone else.
+    *
+    * @param ctx Javalin request and response
+    * @param authService checks the session token
+    * @param sharedCartDao shared cart reads and writes
+    * @param meal true to remove a meal, false to remove an extra line
+    * @throws AuthException if the caller is not signed in
     */
    private static void removeSharedCartLine(Context ctx, AuthService authService,
       SharedCartDao sharedCartDao, boolean meal) throws AuthException {
@@ -529,8 +760,16 @@ public class App {
    }
 
    /**
-    * The host places the open shared cart as one pickup order. Prices come from the menu
-    * table, not the browser. A second call returns the same order.
+    * {@code POST /api/shared-carts/{code}/checkout}: the host places the open shared cart as one
+    * pickup order. Prices come from the menu table, not the browser. The cart is moved to
+    * {@code placing} first so a double tap cannot make two orders, and back to open if saving fails.
+    * A second call after success returns the same order.
+    *
+    * @param ctx Javalin request and response
+    * @param authService checks the session token
+    * @param sharedCartDao shared cart reads and writes
+    * @param orderDao saves the pickup order
+    * @throws AuthException if the caller is not signed in or the token has no Google subject
     */
    private static void checkoutSharedCart(Context ctx, AuthService authService,
       SharedCartDao sharedCartDao, OrderDao orderDao) throws AuthException {
@@ -592,14 +831,27 @@ public class App {
       }
    }
 
+   /**
+    * Sends a JSON error reply.
+    *
+    * @param ctx Javalin request and response
+    * @param status HTTP status code
+    * @param message text for the {@code error} field, shown to the user
+    */
    private static void sendError(Context ctx, int status, String message) {
       Map<String, String> error = new HashMap<String, String>();
       error.put("error", message);
       ctx.status(status).json(error);
    }
 
-   // Sends the cart, its extra items, its meals and the running subtotal before tax,
-   // or a 404 when the code did not match an open cart.
+   /**
+    * Sends the cart, its extra items, its meals, and the running subtotal before tax as
+    * {@code {"cart", "items", "meals", "subtotal"}}, or a 404 when the code did not match a cart.
+    *
+    * @param ctx Javalin request and response
+    * @param sharedCartDao loads items and meals
+    * @param cart the cart to send, or null to send the 404
+    */
    private static void sendSharedCart(Context ctx, SharedCartDao sharedCartDao, SharedCart cart) {
       if (cart == null) {
          Map<String, String> error = new HashMap<String, String>();
@@ -617,7 +869,14 @@ public class App {
       ctx.json(body);
    }
 
-   // Signed-in customer, or null after sending a 403 when an employee calls a customer route.
+   /**
+    * Requires a signed-in customer for a shared cart or pickup route.
+    *
+    * @param ctx Javalin request and response
+    * @param authService checks the session token
+    * @return the customer, or null after a 403 was sent because an employee called a customer route
+    * @throws AuthException if the token is missing or invalid
+    */
    private static Employee requireCustomer(Context ctx, AuthService authService)
       throws AuthException {
       Employee user = authService.requireUser(ctx.header("Authorization"));
@@ -630,6 +889,13 @@ public class App {
       return user;
    }
 
+   /**
+    * Turns the JSON {@code meals} list into meal selections.
+    *
+    * @param body parsed request body, may be null
+    * @return the meals, empty when the body has none
+    * @throws IllegalArgumentException if {@code meals} is not a list or a meal is malformed
+    */
    private static List<MealSelection> readMeals(Map<?, ?> body) {
       Object rawMeals = body == null ? null : body.get("meals");
       List<MealSelection> meals = new ArrayList<MealSelection>();
@@ -646,7 +912,14 @@ public class App {
       return meals;
    }
 
-   // One meal: {"sizeId": 2, "sideIds": [20], "entreeIds": [8, 17]}.
+   /**
+    * Reads one meal: {@code {"sizeId": 2, "sideIds": [20], "entreeIds": [8, 17]}}. Counts and
+    * categories are checked later by the DAO.
+    *
+    * @param rawMeal one parsed JSON object
+    * @return the selection
+    * @throws IllegalArgumentException if it is not an object or a field is missing or not numeric
+    */
    private static MealSelection readMeal(Object rawMeal) {
       if (!(rawMeal instanceof Map)) {
          throw new IllegalArgumentException("Each meal needs a sizeId, sideIds, and entreeIds.");
@@ -662,6 +935,14 @@ public class App {
          readIdList(meal.get("entreeIds"), "entreeIds"));
    }
 
+   /**
+    * Reads a JSON list of menu item ids.
+    *
+    * @param raw parsed JSON value
+    * @param label field name used in the error message
+    * @return the ids in order
+    * @throws IllegalArgumentException if it is not a list of numbers
+    */
    private static List<Integer> readIdList(Object raw, String label) {
       if (!(raw instanceof List)) {
          throw new IllegalArgumentException("Each meal needs " + label + ".");
@@ -676,7 +957,14 @@ public class App {
       return ids;
    }
 
-   // Turns the JSON "items" list into extras (apps, drinks, a la carte sides).
+   /**
+    * Turns the JSON {@code items} list into extras (appetizers, drinks, a la carte sides).
+    *
+    * @param body parsed request body, may be null
+    * @return one line per item, empty when the body has none
+    * @throws IllegalArgumentException if {@code items} is not a list or an entry lacks a numeric
+    *         {@code menuItemId} and {@code quantity}
+    */
    private static List<OrderLine> readOrderLines(Map<?, ?> body) {
       Object rawItems = body == null ? null : body.get("items");
       List<OrderLine> lines = new ArrayList<OrderLine>();
@@ -703,6 +991,12 @@ public class App {
       return lines;
    }
 
+   /**
+    * Reads the port Render assigns through {@code PORT}.
+    *
+    * @return the port number, or 8080 when the variable is not set
+    * @throws NumberFormatException if {@code PORT} is not a number
+    */
    private static int readPort() {
       String raw = System.getenv("PORT");
       if (raw == null || raw.isBlank()) {
@@ -711,6 +1005,12 @@ public class App {
       return Integer.parseInt(raw.trim());
    }
 
+   /**
+    * Reads an environment variable without null checks at every call.
+    *
+    * @param name variable name
+    * @return the trimmed value, or an empty string when unset
+    */
    private static String envOrEmpty(String name) {
       String value = System.getenv(name);
       return value == null ? "" : value.trim();

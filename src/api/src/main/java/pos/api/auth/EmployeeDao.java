@@ -6,7 +6,23 @@ import java.sql.ResultSet;
 
 import pos.api.db.Database;
 
+/**
+ * Reads the {@code employee} table, which lists the Google emails allowed to sign in as a
+ * cashier or manager.
+ */
 public class EmployeeDao {
+   /** Creates the DAO. It holds no state; each lookup opens its own connection. */
+   public EmployeeDao() {
+   }
+
+   /**
+    * Looks up an active employee by email. The match ignores case and surrounding spaces,
+    * and rows with {@code is_active = FALSE} are skipped so a removed employee cannot sign in.
+    *
+    * @param email Google account email to look for; null or blank returns null without a query
+    * @return the matching employee with id, email, name, and role, or null if there is none
+    * @throws RuntimeException if the database cannot be reached or the query fails
+    */
    public Employee findActiveByEmail(String email) {
       if (email == null || email.isBlank()) {
          return null;

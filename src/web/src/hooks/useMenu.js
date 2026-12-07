@@ -1,8 +1,16 @@
+/**
+ * Loads the menu for any page that shows it.
+ * @module hooks/useMenu
+ */
+
 import { useEffect, useState } from 'react'
 import { fetchMenu } from '../api/menu'
 
-// Loads the menu once on mount.
-// Returns { items, loading, error } so any page can render the three states.
+/**
+ * Loads the menu once when the page opens. A late reply after the page closes is ignored.
+ *
+ * @returns {{items: Array<object>, loading: boolean, error: string}} the three states a page renders
+ */
 export function useMenu() {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
@@ -11,6 +19,11 @@ export function useMenu() {
   useEffect(() => {
     let cancelled = false
 
+    /**
+     * Fetches the menu and stores the items or the error message.
+     *
+     * @returns {Promise<void>}
+     */
     async function load() {
       try {
         const data = await fetchMenu()
